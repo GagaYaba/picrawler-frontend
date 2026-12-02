@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, type ApiTelemetry, type RobotApi } from '../api/robotApi';
-import { LIMITS } from '../domain/realRobotDemo';
+import { LIMITS } from '../domain/limits';
 
 export const HEARTBEAT_PERIOD_MS = 500;
 const TELEMETRY_PERIOD_MS = 1000;
