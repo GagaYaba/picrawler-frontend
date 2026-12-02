@@ -1,37 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Brand } from './components/Brand';
 import { EmergencyStop } from './components/EmergencyStop';
+import { ModelPanel } from './components/ModelPanel';
 import { StopContext } from './components/StopContext';
-import { useSimulation } from './hooks/useSimulation';
-import { PlanView } from './views/PlanView';
-import { RealRobotView } from './views/RealRobotView';
-import { SimulationView } from './views/SimulationView';
-import { VIEWS, viewFromHash } from './viewList';
 
 export function App() {
-  const [view, setView] = useState(() => viewFromHash(window.location.hash));
   const [estop, setEstop] = useState(false);
-  const sim = useSimulation();
-  const { engageStop, resetStop } = sim;
-  const engage = useCallback(() => {
-    setEstop(true);
-    engageStop();
-  }, [engageStop]);
-  const reset = useCallback(() => {
-    setEstop(false);
-    resetStop();
-  }, [resetStop]);
-
-  useEffect(() => {
-    const onHash = () => setView(viewFromHash(window.location.hash));
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  const current = VIEWS.find((v) => v.id === view)!;
-  useEffect(() => {
-    document.title = `${current.label} · Console PiCrawler`;
-  }, [current]);
+  const engage = () => setEstop(true);
+  const reset = () => setEstop(false);
 
   return (
     <StopContext.Provider value={{ active: estop, engage, reset }}>
@@ -43,22 +19,9 @@ export function App() {
       </a>
       <header className="top pad">
         <Brand />
-        <nav className="tabs" aria-label="Sections">
-          {VIEWS.map((v) => (
-            <a key={v.id} href={`#${v.id}`} aria-current={v.id === view ? 'page' : undefined}>
-              {v.label}
-            </a>
-          ))}
-        </nav>
       </header>
       <main id="main" className="pad" tabIndex={-1}>
-        {view === 'simulation' ? (
-          <SimulationView sim={sim} />
-        ) : view === 'robot' ? (
-          <RealRobotView sim={sim} />
-        ) : (
-          <PlanView />
-        )}
+        <ModelPanel />
       </main>
       <footer className="safety pad" aria-label="Sécurité">
         <div className="in">
@@ -66,22 +29,15 @@ export function App() {
           <div className="sstate" role="status">
             {estop ? (
               <>
-                <b>Arrêt actif.</b> Mouvements interrompus, robot en position assise.
-                <small>Appuyer sur « Réarmer » pour reprendre.</small>
+                <b>Arrêt actif.</b> Appuyer sur « Réarmer » pour reprendre.
               </>
             ) : (
               <>
-                <b>Prêt.</b>{' '}
-                {view === 'robot'
-                  ? import.meta.env.VITE_API_URL
-                    ? 'Backend connecté · robot simulé.'
-                    : 'Robot réel non joint, commandes simulées.'
-                  : 'Simulation active, aucun robot réel piloté.'}
-                <small>Échap déclenche l&apos;arrêt d&apos;urgence sur tous les écrans.</small>
+                <b>Robot non connecté.</b>
+                <small>Échap déclenche l&apos;arrêt d&apos;urgence.</small>
               </>
             )}
           </div>
-          <span className="link">Paris → Toulouse · 680 km</span>
         </div>
       </footer>
     </StopContext.Provider>

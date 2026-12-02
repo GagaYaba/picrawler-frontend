@@ -2,25 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
-beforeEach(() => {
-  window.location.hash = '';
-});
-
-describe('navigation', () => {
-  it('marks the section matching the URL hash as current', () => {
-    window.location.hash = '#plan';
-    render(<App />);
-    expect(screen.getByRole('link', { name: 'Plan & Montage' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByRole('link', { name: 'Simulation' })).not.toHaveAttribute('aria-current');
-  });
-
+describe('shell', () => {
   it('exposes skip links to the content and to the emergency stop', () => {
     render(<App />);
     expect(screen.getByRole('link', { name: 'Aller au contenu' })).toHaveAttribute('href', '#main');
     expect(screen.getByRole('link', { name: /arrêt d'urgence/ })).toHaveAttribute('href', '#estop');
+  });
+
+  it('shows the 3D model area and no simulated robot data', () => {
+    render(<App />);
+    expect(screen.getByRole('region', { name: 'Modèle 3D du PiCrawler' })).toBeInTheDocument();
+    expect(screen.getByText('Robot non connecté.')).toBeInTheDocument();
   });
 });
 

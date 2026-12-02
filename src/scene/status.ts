@@ -1,4 +1,4 @@
-import type { Snapshot } from '../domain/simulatedRobot';
+import type { Snapshot } from './robotState';
 
 /** Angle commandé d'un servo, pour le panneau « Servos ». */
 export type ServoAngle = { port: number; leg: number; deg: number };

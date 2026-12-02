@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Snapshot } from '../domain/simulatedRobot';
+import type { Snapshot } from './robotState';
 import type { RobotScene, ServoAngle } from './robotScene';
 
 type Props = {

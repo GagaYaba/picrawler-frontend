@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { Snapshot } from '../domain/simulatedRobot';
+import type { Snapshot } from './robotState';
 import { legIk, toWorld } from './kinematics';
 import { PORTS, statusLabel, type ServoAngle } from './status';
 
@@ -468,9 +468,7 @@ export async function createRobotScene(
     leaderDot.setAttribute('cy', ty.toFixed(1));
     fleet.style.left = `${fx}px`;
     fleet.style.top = `${fy}px`;
-    const text = target
-      ? `PiCrawler-01 · sim\nStatut : ${statusLabel(target)}\nSite : simulateur local`
-      : '';
+    const text = target ? `PiCrawler\nStatut : ${statusLabel(target)}` : '';
     if (fleet.textContent !== text) fleet.textContent = text;
     legs.forEach((leg, i) => {
       leg.foot.updateWorldMatrix(true, false);
