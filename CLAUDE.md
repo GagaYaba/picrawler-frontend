@@ -17,5 +17,5 @@ Règles :
 - RGAA 4.1.2 niveau AA ; aucun raccourci à caractère seul ; Échap enclenche l'arrêt d'urgence et ne le réarme jamais ; arrêt d'urgence atteignable partout.
 - Actions de réparation (redémarrage, mise à jour) : confirmation explicite.
 - Aucune ressource tierce chargée sans action de l'utilisatrice ; jeton en mémoire seulement.
-- Branches depuis `develop`, commits Conventional Commits en anglais, aucune mention d'IA.
-- Aucune ligne Co-Authored-By, Claude-Session, « Requested by » ni « Generated with Claude Code » dans les commits ni dans les descriptions de PR.
+- Branches depuis `develop`, commits Conventional Commits en anglais.
+- Aucune attribution à un assistant IA dans les commits, les descriptions et les commentaires de PR : pas de Co-Authored-By, Claude-Session, « Requested by » ni « Generated with Claude Code ». Le sujet IA du produit (module IA, assistant embarqué) n'est pas concerné.
