@@ -8,7 +8,7 @@ Elle appelle l'API de [picrawler-backend](https://github.com/GagaYaba/picrawler-
 
 - Logo et charte graphique (`src/styles/tokens.css`).
 - Modèle 3D du robot (`public/models/picrawler_rig.glb`) et scène three.js (`src/scene/`).
-- Client de l'API du backend (`src/api/`) et suivi de la liaison avec le robot (`src/hooks/useRobotLink.ts`).
+- Client de l'API de contrôle v1 du backend (`src/api/`) et suivi de la liaison avec le robot (`src/hooks/useRobotLink.ts`).
 - Arrêt d'urgence, accessible depuis toute la page, et commandes clavier.
 - Aucune valeur simulée n'est affichée : une mesure absente s'affiche « — » et le robot est « non connecté » tant que le backend ne fournit pas de mesure.
 
@@ -16,11 +16,30 @@ Elle appelle l'API de [picrawler-backend](https://github.com/GagaYaba/picrawler-
 
 ```bash
 npm ci
-cp .env.template .env   # adapter VITE_API_URL (et VITE_MODEL_URL si besoin)
+cp .env.template .env   # adapter VITE_API_URL, sans `/v1` (et VITE_MODEL_URL si besoin)
 npm run dev
 ```
 
 L'API du backend doit tourner pour que le robot apparaisse connecté. Les polices (Oswald, Newsreader) sont hébergées localement via les paquets `@fontsource` : aucune requête vers un service externe.
+
+## API v1
+
+Contrat de référence : `docs/web-services/openapi.yaml` dans [picrawler-backend](https://github.com/GagaYaba/picrawler-backend). Le client (`src/api/robotApi.ts`) ajoute le préfixe `/v1` à `VITE_API_URL` et appelle cinq routes : `GET /v1/telemetry`, `PUT /v1/posture`, `POST /v1/movements`, `PUT /v1/emergency-stop`, `PUT /v1/heartbeat`.
+
+- Champs en camelCase. `204` sans corps pour la posture, l'arrêt d'urgence et la pulsation ; `201` avec le mouvement pour `POST /v1/movements`.
+- Erreurs en `application/problem+json` : le client décide avec le champ `type` (`urn:peewee:problem:<slug>`), jamais avec `detail`, et affiche un message en français (401, 409, 422, 500).
+- Aucune requête n'est rejouée automatiquement. `POST /v1/movements` n'est pas idempotent : un second essai ferait marcher le robot deux fois.
+- Une mesure absente (`null`) s'affiche « — ». Aucune valeur simulée.
+
+## Flux caméra
+
+Le flux MJPEG de `vilib` (port 9000 de la Pi) n'est plus joignable depuis le Wi-Fi : une règle de pare-feu le bloque (anomalie A-24). L'accès passe par un tunnel SSH ouvert sur le poste de l'opératrice :
+
+```bash
+ssh -N -L 9001:127.0.0.1:9000 pi@<adresse de la Pi>
+```
+
+L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. L'interface ne contient pas encore de vue caméra, donc aucune adresse n'est codée dans le code.
 
 ## Vérifications
 

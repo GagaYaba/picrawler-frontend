@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ApiError, type ApiTelemetry, type RobotApi } from '../api/robotApi';
+import { ApiError, type Telemetry, type RobotApi } from '../api/robotApi';
 import { LIMITS } from '../domain/limits';
 
 export const HEARTBEAT_PERIOD_MS = 500;
@@ -10,7 +10,7 @@ export type RobotLink = {
   link: boolean;
   /** Durée du dernier aller-retour de la pulsation. */
   latencyMs: number | null;
-  telemetry: ApiTelemetry | null;
+  telemetry: Telemetry | null;
 };
 
 /** Pulsation toutes les 0,5 s et télémétrie toutes les secondes, tant qu'une session est ouverte. */
