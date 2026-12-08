@@ -8,18 +8,21 @@ const LEGS = ['Patte Av.G', 'Patte Av.D', 'Patte Ar.G', 'Patte Ar.D'];
  */
 export function ServoPanel() {
   return (
-    <section className="panel p-servo" aria-labelledby="servo-h">
-      <h2 id="servo-h" className="tele-h">
+    <section className="card p-servo" aria-labelledby="servo-h">
+      <h2 id="servo-h" className="card-h">
         Servomoteurs (4 pattes)
       </h2>
       <ul className="legs">
         {LEGS.map((l) => (
           <li key={l}>
-            <span>{l} :</span> <b>{ABSENT}</b> <small>non mesuré</small>
+            <span className="name">{l} :</span>
+            <span>
+              <b>{ABSENT}</b> <small>non mesuré</small>
+            </span>
           </li>
         ))}
       </ul>
-      <button type="button" className="btn" disabled aria-describedby="calib-n">
+      <button type="button" className="btn wide" disabled aria-describedby="calib-n">
         Calibration &amp; Diagnostics
       </button>
       <p id="calib-n" className="note">

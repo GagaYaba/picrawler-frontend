@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { App } from './App';
@@ -39,7 +39,11 @@ async function openSession(api: ReturnType<typeof fakeApi>) {
   return { user, createApi };
 }
 
-const noApp = () => render(<App createApi={vi.fn() as never} />);
+/** Sans session, le tiroir (saisie du jeton) est ouvert au départ ; on le ferme pour voir les cartes. */
+const noApp = () => {
+  render(<App createApi={vi.fn() as never} />);
+  fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+};
 const header = () => screen.getByRole('banner');
 const stopButton = () => screen.getByRole('button', { name: /Arrêt (d'urgence|enclenché)/ });
 
@@ -55,6 +59,7 @@ describe('shell', () => {
   it('shows every block of the studio, with « — » and no simulated data before a session', () => {
     const createApi = vi.fn();
     render(<App createApi={createApi as never} />);
+    fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
     expect(screen.getByRole('region', { name: 'Modèle 3D du PiCrawler' })).toBeInTheDocument();
     for (const name of [
       'Télémétrie',
@@ -89,6 +94,19 @@ describe('shell', () => {
 });
 
 describe('session and token', () => {
+  it('opens the drawer at start with the token field, and closes it once the session is open', async () => {
+    const user = userEvent.setup();
+    render(<App createApi={vi.fn(() => fakeApi()) as never} />);
+    const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    expect(within(drawer).getByLabelText("Jeton de l'utilisatrice")).toHaveAttribute(
+      'type',
+      'password',
+    );
+    await user.type(within(drawer).getByLabelText("Jeton de l'utilisatrice"), 'secret');
+    await user.click(within(drawer).getByRole('button', { name: 'Ouvrir la session' }));
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
   it('keeps the token in memory only and empties the field', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const { createApi } = await openSession(fakeApi());
@@ -103,6 +121,7 @@ describe('session and token', () => {
   it('closing the session forgets the token and the robot data', async () => {
     const { user } = await openSession(fakeApi());
     await waitFor(() => expect(within(header()).getByText('Connecté')).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Aide SSH' }));
     await user.click(screen.getByRole('button', { name: 'Fermer la session' }));
     expect(screen.getByLabelText("Jeton de l'utilisatrice")).toHaveValue('');
     expect(within(header()).getByText('Non connecté')).toBeInTheDocument();
@@ -154,7 +173,7 @@ describe('lost link', () => {
     expect(screen.getByText('Posture : assis — repli de sécurité')).toBeInTheDocument();
     expect(screen.getAllByText(new RegExp(AUTH)).length).toBeGreaterThan(0);
     const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
-    expect(within(drawer).getByText(/Liaison perdue/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/LIAISON PERDUE/)).toBeInTheDocument();
     // Commandes fermées.
     expect(screen.getByRole('button', { name: 'Debout' })).toBeDisabled();
   });
@@ -227,7 +246,7 @@ describe('commands', () => {
     });
     const { user } = await openSession(api);
     await user.click(screen.getByRole('button', { name: 'Assis' }));
-    expect(await screen.findByText(`▲ ${text}`)).toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
   it('never replay a walk that failed', async () => {
@@ -238,7 +257,7 @@ describe('commands', () => {
     });
     const { user } = await openSession(api);
     await user.click(screen.getByRole('button', { name: 'Avancer' }));
-    await screen.findByText('▲ Erreur du robot.');
+    await screen.findByText('Erreur du robot.');
     await new Promise((r) => setTimeout(r, 1200));
     expect(api.walk).toHaveBeenCalledTimes(1);
   });
@@ -404,7 +423,9 @@ describe('network and SSH assistant', () => {
       within(drawer).getByText('ssh -N -L 9001:127.0.0.1:9000 pi@robot.local'),
     ).toBeInTheDocument();
     expect(within(drawer).getByText("Aucun mot de passe n'est enregistré.")).toBeInTheDocument();
-    expect(drawer.querySelector('input[type="password"]')).toBeNull();
+    expect(
+      [...drawer.querySelectorAll('input[type="password"]')].every((i) => i.id === 'token'),
+    ).toBe(true);
     // Hôte et utilisateur : sans secret, conservés ; rien d'autre.
     expect(localStorage.getItem('piwee.connection')).toContain('robot.local');
   });

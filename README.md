@@ -23,7 +23,7 @@ cp .env.template .env   # adapter VITE_API_URL, sans `/v1` (et VITE_MODEL_URL si
 npm run dev
 ```
 
-L'API du backend doit tourner pour que le robot apparaisse connecté. Les polices (Oswald, Newsreader) sont hébergées localement via les paquets `@fontsource` : aucune requête vers un service externe.
+L'API du backend doit tourner pour que le robot apparaisse connecté. L'interface utilise les polices système et des icônes SVG intégrées : aucune ressource distante.
 
 ## API v1
 

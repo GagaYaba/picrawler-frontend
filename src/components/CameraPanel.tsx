@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CameraIcon } from './icons';
 
 export const CAMERA_TIMEOUT_MS = 10_000;
 
@@ -34,8 +35,8 @@ export function CameraPanel({ url }: Props) {
   const running = state === 'connecting' || state === 'active';
   const [title, hint] = TEXT[state];
   return (
-    <section className="panel p-cam" aria-labelledby="cam-h">
-      <h2 id="cam-h" className="tele-h">
+    <section className="card p-cam" aria-labelledby="cam-h">
+      <h2 id="cam-h" className="card-h">
         Flux caméra SSH
       </h2>
       <div className={`feed ${state}`}>
@@ -49,7 +50,7 @@ export function CameraPanel({ url }: Props) {
         )}
         {state !== 'active' && (
           <p className="feed-msg" role="status">
-            <span aria-hidden="true">{ICON[state]}</span>
+            {state === 'idle' ? <CameraIcon /> : <span aria-hidden="true">{ICON[state]}</span>}
             <b>{title}</b>
             {hint && <small>{hint}</small>}
           </p>
@@ -57,7 +58,7 @@ export function CameraPanel({ url }: Props) {
       </div>
       <button
         type="button"
-        className="btn"
+        className="btn wide"
         disabled={!url}
         onClick={() => setState(running ? 'idle' : 'connecting')}
       >

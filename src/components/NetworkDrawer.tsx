@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { isName, isPort, sshCommands, type Connection } from '../domain/connection';
+import { AlertIcon, CloseIcon, DownloadIcon, RestartIcon } from './icons';
 
 export type TestResult = { ok: boolean; text: string } | null;
 export type DrawerSection = 'ssh' | 'maintenance';
 export type LinkKind = 'none' | 'connecting' | 'ok' | 'lost';
+
+/** Port de l'API d'après VITE_API_URL ; « — » si l'adresse n'est pas lisible. */
+function apiPort(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.port || (u.protocol === 'https:' ? '443' : '80');
+  } catch {
+    return '—';
+  }
+}
 
 const SHELLS = ['PowerShell', 'CMD', 'Bash'] as const;
 
@@ -17,6 +28,8 @@ type Props = {
   onTest: (() => Promise<void>) | null;
   test: TestResult;
   onClose: () => void;
+  /** Saisie du jeton (état de session), en tête du tiroir. */
+  session: React.ReactNode;
 };
 
 function CopyLine({
@@ -60,12 +73,21 @@ function CopyLine({
 }
 
 /** Action de maintenance en deux temps. L'étape finale n'a aucune route dans le contrat v1. */
-function TwoStep({ label, confirmLabel }: { label: string; confirmLabel: string }) {
+function TwoStep({
+  label,
+  confirmLabel,
+  icon,
+}: {
+  label: string;
+  confirmLabel: string;
+  icon: React.ReactNode;
+}) {
   const [step, setStep] = useState<1 | 2>(1);
   return (
     <div className="twostep">
       {step === 1 ? (
-        <button type="button" className="btn" onClick={() => setStep(2)}>
+        <button type="button" className="btn wide" onClick={() => setStep(2)}>
+          {icon}
           {label}
         </button>
       ) : (
@@ -92,7 +114,7 @@ const LINK_TEXT: Record<LinkKind, string> = {
   none: 'Aucune session : le robot n’est pas interrogé.',
   connecting: 'Connexion au robot en cours.',
   ok: 'Liaison active.',
-  lost: 'Liaison perdue. Le robot s’est immobilisé assis par sécurité.',
+  lost: 'Le robot s’est immobilisé en position ASSISE par sécurité.',
 };
 
 /**
@@ -116,21 +138,30 @@ export function NetworkDrawer(p: Props) {
   return (
     <aside className="drawer" aria-labelledby="drawer-h">
       <div className="drawer-top">
-        <h2 id="drawer-h" className="tele-h">
+        <h2 id="drawer-h" className="card-h">
           Assistant réseau &amp; SSH
         </h2>
         <button
           type="button"
-          className="btn small"
+          className="iconbtn"
           onClick={p.onClose}
           aria-label="Fermer l'assistant"
         >
-          <span aria-hidden="true">✕</span> Fermer
+          <CloseIcon />
         </button>
       </div>
 
+      <section aria-label="Session" className="sess">
+        {p.session}
+      </section>
+
       <p className={`linkbox ${p.link}`} role="status">
-        <span aria-hidden="true">{p.link === 'lost' ? '▲' : p.link === 'ok' ? '●' : '○'}</span>{' '}
+        {p.link === 'lost' ? (
+          <AlertIcon />
+        ) : (
+          <span aria-hidden="true">{p.link === 'ok' ? '●' : '○'}</span>
+        )}{' '}
+        {p.link === 'lost' && <b>LIAISON PERDUE — </b>}
         {LINK_TEXT[p.link]}
         {p.link === 'lost' && (
           <small>
@@ -146,7 +177,7 @@ export function NetworkDrawer(p: Props) {
           <li>
             <label>
               <input type="checkbox" checked={wifi} onChange={(e) => setWifi(e.target.checked)} />{' '}
-              Wi-Fi du PC : le PC est sur le même réseau que le robot
+              Wi-Fi PC : sur le même réseau que le robot
             </label>
             <small>
               {wifi ? '✓ Confirmé par l’utilisatrice' : 'Non vérifiable par le navigateur'}
@@ -173,7 +204,7 @@ export function NetworkDrawer(p: Props) {
             {c.user && !isName(c.user) && <small>▲ Caractères non admis.</small>}
           </li>
           <li>
-            <span className="lbl">Adresse de l&apos;API</span> <code>{p.apiUrl}</code>
+            <span className="name">Port API :</span> <b>{apiPort(p.apiUrl)}</b>
           </li>
         </ol>
         <button
@@ -248,9 +279,17 @@ export function NetworkDrawer(p: Props) {
 
       <section ref={maintenance} aria-labelledby="maint-h">
         <h3 id="maint-h">Maintenance sécurisée</h3>
-        <p className="note">Confirmation en deux temps.</p>
-        <TwoStep label="Redémarrer le robot" confirmLabel="Confirmer le redémarrage" />
-        <TwoStep label="Mettre à jour le logiciel" confirmLabel="Confirmer la mise à jour" />
+        <p className="note">Confirmation en 2 temps. Validation explicite en deux étapes.</p>
+        <TwoStep
+          label="Redémarrer le robot"
+          confirmLabel="Confirmer le redémarrage"
+          icon={<RestartIcon />}
+        />
+        <TwoStep
+          label="Mettre à jour le logiciel"
+          confirmLabel="Confirmer la mise à jour"
+          icon={<DownloadIcon />}
+        />
       </section>
     </aside>
   );

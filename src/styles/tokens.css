@@ -18,8 +18,8 @@
   --rouge: #111111;
   --rouge-survol: #000000;
   --blanc: #ffffff;
-  --cond: 'Oswald', 'Arial Narrow', sans-serif;
-  --serif: 'Newsreader', Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   color-scheme: light;
 }

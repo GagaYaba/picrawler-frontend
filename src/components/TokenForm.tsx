@@ -13,7 +13,7 @@ export function TokenForm({ connected, onSubmit, onClear }: Props) {
     return (
       <div className="tokenform">
         <span>Session ouverte. Le jeton reste en mémoire et disparaît à la fermeture.</span>
-        <button type="button" className="btn small" onClick={onClear}>
+        <button type="button" className="btn" onClick={onClear}>
           Fermer la session
         </button>
       </div>

@@ -25,25 +25,25 @@ type Props = {
 };
 
 const Arrow = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
     <path d={d} fill="currentColor" />
   </svg>
 );
-const UP = 'M12 5l8 12H4z';
-const DOWN = 'M12 19L4 7h16z';
-const LEFT = 'M5 12l12-8v16z';
-const RIGHT = 'M19 12L7 4v16z';
+const UP = 'M12 6l7 11H5z';
+const DOWN = 'M12 18L5 7h14z';
+const LEFT = 'M6 12l11-7v14z';
+const RIGHT = 'M18 12L7 5v14z';
 
 /**
- * Commandes de déplacement : croix directionnelle, vitesse de 20 à 70, poses. Ce sont des
- * boutons : clic, Entrée ou Espace ; les flèches du clavier commandent la marche quand une
- * touche de la croix a le focus. Aucun raccourci à une seule lettre (RGAA 12.10).
+ * Commandes de déplacement : pavé circulaire (anneau de 4 secteurs et bouton Stop central),
+ * vitesse de 20 à 70, poses. Ce sont des boutons : clic, Entrée ou Espace ; les flèches du
+ * clavier commandent la marche quand un secteur a le focus. Aucun raccourci à une seule lettre.
  */
 export function MovementPanel(p: Props) {
-  const arrow = (m: Move, label: string, d: string, area: string) => (
+  const sector = (m: Move, label: string, d: string) => (
     <button
       type="button"
-      className={`dpad-key ${area}`}
+      className={`sector s-${m}`}
       aria-label={label}
       disabled={p.disabled}
       onClick={() => p.onMove(m)}
@@ -56,77 +56,87 @@ export function MovementPanel(p: Props) {
       }}
     >
       <Arrow d={d} />
-      <span className="dpad-label" aria-hidden="true">
-        {label}
-      </span>
     </button>
   );
   return (
-    <section className="panel p-move" aria-labelledby="move-h">
-      <h2 id="move-h" className="tele-h">
+    <section className="card p-move" aria-labelledby="move-h">
+      <h2 id="move-h" className="card-h">
         Commandes de déplacement
       </h2>
-      <div className="dpad" role="group" aria-label="Marche et rotation">
-        {arrow('forward', 'Avancer', UP, 'a-up')}
-        {arrow('left', 'Gauche', LEFT, 'a-left')}
-        <button
-          type="button"
-          className="dpad-key a-stop"
-          aria-label="Stop : enclenche l'arrêt d'urgence"
-          onClick={p.onStop}
-        >
-          Stop
-        </button>
-        {arrow('right', 'Droite', RIGHT, 'a-right')}
-        {arrow('backward', 'Reculer', DOWN, 'a-down')}
+      {p.disabled && p.gate && (
+        <p className="gate" role="status">
+          {p.gate}
+        </p>
+      )}
+      <div className="padgrid">
+        <span className="pl pl-up" aria-hidden="true">
+          Avancer
+        </span>
+        <span className="pl pl-left" aria-hidden="true">
+          Gauche
+        </span>
+        <div className="ring" role="group" aria-label="Marche et rotation">
+          {sector('forward', 'Avancer', UP)}
+          {sector('right', 'Droite', RIGHT)}
+          {sector('backward', 'Reculer', DOWN)}
+          {sector('left', 'Gauche', LEFT)}
+          <span className="cross" aria-hidden="true" />
+          <button
+            type="button"
+            className="stopkey"
+            aria-label="Stop : enclenche l'arrêt d'urgence"
+            onClick={p.onStop}
+          >
+            Stop
+          </button>
+        </div>
+        <span className="pl pl-right" aria-hidden="true">
+          Droite
+        </span>
+        <span className="pl pl-down" aria-hidden="true">
+          Reculer
+        </span>
       </div>
-      <div className="row">
-        <label htmlFor="steps">Nombre de pas</label>
+      <div className="speedrow">
+        <label htmlFor="speed">Vitesse : {p.speed}</label>
+        <span className="range">
+          ({LIMITS.speedMin}-{LIMITS.speedMax})
+        </span>
+      </div>
+      <input
+        id="speed"
+        type="range"
+        aria-label={`Vitesse, plage ${LIMITS.speedMin} à ${LIMITS.speedMax}`}
+        min={LIMITS.speedMin}
+        max={LIMITS.speedMax}
+        step={5}
+        value={p.speed}
+        disabled={p.disabled}
+        onChange={(e) => p.onSpeed(Number(e.target.value))}
+      />
+      <div className="inline">
+        <label htmlFor="steps">Pas :</label>
         <input
           id="steps"
           type="number"
           min={1}
           step={1}
           value={p.steps}
+          aria-label="Nombre de pas"
           onChange={(e) => p.onSteps(e.target.value)}
         />
       </div>
-      <div className="row speed">
-        <label htmlFor="speed">Vitesse : {p.speed}</label>
-        <input
-          id="speed"
-          type="range"
-          aria-label={`Vitesse, plage ${LIMITS.speedMin} à ${LIMITS.speedMax}`}
-          min={LIMITS.speedMin}
-          max={LIMITS.speedMax}
-          step={5}
-          value={p.speed}
-          disabled={p.disabled}
-          onChange={(e) => p.onSpeed(Number(e.target.value))}
-        />
-        <span className="range">
-          ({LIMITS.speedMin}-{LIMITS.speedMax})
-        </span>
+      <div className="inline" role="group" aria-label="Posture">
+        <span className="name">Posture :</span>
+        <div className="seg">
+          <button type="button" disabled={p.disabled} onClick={() => p.onPose('stand')}>
+            Debout
+          </button>
+          <button type="button" disabled={p.disabled} onClick={() => p.onPose('sit')}>
+            Assis
+          </button>
+        </div>
       </div>
-      <div className="row" role="group" aria-label="Posture">
-        <span className="lbl">Posture :</span>
-        <button
-          type="button"
-          className="btn"
-          disabled={p.disabled}
-          onClick={() => p.onPose('stand')}
-        >
-          Debout
-        </button>
-        <button type="button" className="btn" disabled={p.disabled} onClick={() => p.onPose('sit')}>
-          Assis
-        </button>
-      </div>
-      {p.disabled && p.gate && (
-        <p className="note" role="status">
-          {p.gate}
-        </p>
-      )}
     </section>
   );
 }

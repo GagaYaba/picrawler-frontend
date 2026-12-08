@@ -17,6 +17,7 @@ import { TelemetryPanel } from './components/TelemetryPanel';
 import { TokenForm } from './components/TokenForm';
 import { cameraUrl, loadConnection, saveConnection, type Connection } from './domain/connection';
 import { ABSENT, formatMeasure } from './domain/format';
+import { AlertIcon, GearIcon, HeartIcon, HelpIcon } from './components/icons';
 import { useCommands } from './hooks/useCommands';
 import { useRobotLink } from './hooks/useRobotLink';
 
@@ -124,7 +125,8 @@ export function App({ createApi = createRobotApi }: Props) {
     );
 
   // Assistant réseau et SSH.
-  const [drawer, setDrawer] = useState<DrawerSection | null>(null);
+  // Ouvert au départ : la saisie du jeton s'y trouve ; il se referme à l'ouverture de la session.
+  const [drawer, setDrawer] = useState<DrawerSection | null>('ssh');
   const [test, setTest] = useState<TestResult>(null);
   const [wasLost, setWasLost] = useState(false);
   // La perte de liaison ouvre l'assistant, sans déplacer le focus.
@@ -157,33 +159,49 @@ export function App({ createApi = createRobotApi }: Props) {
   const problem = stopMessage ?? error?.message ?? null;
   const connected = api !== null && link && telemetry?.connected === true;
 
+  const notice = outcome && !outcome.ok ? outcome.text : problem ? problem : null;
+
   return (
     <>
       <a className="skip" href="#main">
         Aller au contenu
       </a>
-      <a className="skip" href="#estop" style={{ left: 220 }}>
+      <a className="skip skip2" href="#estop">
         Aller à l&apos;arrêt d&apos;urgence
       </a>
-      <header className="top pad" role="banner">
+      <header className="top" role="banner">
         <Brand />
+        <span className="vsep" aria-hidden="true" />
         <dl className="status" aria-label="État de la liaison">
           <div>
-            <dt>Liaison</dt>
+            <dt>Liaison :</dt>
             <dd className={`pill ${linkKind}`}>
-              <span aria-hidden="true">{pill[0]}</span> {pill[1]}
+              {linkKind === 'lost' ? (
+                <AlertIcon size={14} />
+              ) : (
+                <span aria-hidden="true">{pill[0]}</span>
+              )}{' '}
+              {pill[1]}
             </dd>
           </div>
           <div>
-            <dt>Pulsation</dt>
-            <dd>{api && link && latencyMs !== null ? `OK (${latencyMs} ms)` : ABSENT}</dd>
+            <dt>Pulsation :</dt>
+            <dd>
+              {api && link && latencyMs !== null ? (
+                <>
+                  <HeartIcon /> OK ({latencyMs} ms)
+                </>
+              ) : (
+                ABSENT
+              )}
+            </dd>
           </div>
           <div>
-            <dt>Batterie</dt>
+            <dt>Batterie :</dt>
             <dd>{formatMeasure(shown?.batteryVoltage, 'V')}</dd>
           </div>
           <div>
-            <dt>CPU</dt>
+            <dt>CPU :</dt>
             <dd>{formatMeasure(shown?.cpuTemperatureCelsius, '°C')}</dd>
           </div>
         </dl>
@@ -194,10 +212,10 @@ export function App({ createApi = createRobotApi }: Props) {
             aria-expanded={drawer === 'ssh'}
             onClick={() => setDrawer((d) => (d ? null : 'ssh'))}
           >
-            Aide SSH
+            <HelpIcon /> Aide SSH
           </button>
           <button type="button" className="btn" onClick={() => setDrawer('maintenance')}>
-            Maintenance
+            <GearIcon /> Maintenance
           </button>
           <EmergencyStop
             active={estop}
@@ -213,35 +231,41 @@ export function App({ createApi = createRobotApi }: Props) {
           onCancel={() => setConfirming(false)}
         />
       )}
-      <div className="sessionbar pad">
-        <TokenForm connected={api !== null} onSubmit={setToken} onClear={() => setToken(null)} />
-        <div className="cmd-out" role="status">
-          {pending ? 'Commande en cours…' : outcome?.ok ? outcome.text : ''}
-        </div>
-        <div className="cmd-out err" role="alert">
-          {outcome && !outcome.ok ? `▲ ${outcome.text}` : problem ? `▲ ${problem}` : ''}
-        </div>
-        <div className="sr" role="status">
-          {connected ? 'Robot connecté.' : ''}
-        </div>
-      </div>
-      <div className={drawer ? 'layout open' : 'layout'}>
+      <div className="layout">
         <main id="main" tabIndex={-1} className="studio">
           <ModelPanel telemetry={shown} lost={lost} />
-          <TelemetryPanel telemetry={shown} />
-          <MovementPanel
-            disabled={gate !== undefined}
-            gate={gate}
-            speed={speed}
-            steps={steps}
-            onSpeed={setSpeed}
-            onSteps={setSteps}
-            onMove={move}
-            onPose={pose}
-            onStop={engage}
-          />
-          <CameraPanel url={cameraUrl(connection)} />
-          <ServoPanel />
+          <div className="col col-left">
+            <TelemetryPanel telemetry={shown} />
+            <MovementPanel
+              disabled={gate !== undefined}
+              gate={gate}
+              speed={speed}
+              steps={steps}
+              onSpeed={setSpeed}
+              onSteps={setSteps}
+              onMove={move}
+              onPose={pose}
+              onStop={engage}
+            />
+          </div>
+          <div className="col col-right" hidden={drawer !== null}>
+            <CameraPanel url={cameraUrl(connection)} />
+            <ServoPanel />
+          </div>
+          <div className="toasts">
+            <p className="toast" role="status">
+              {pending ? 'Commande en cours…' : outcome?.ok ? outcome.text : ''}
+            </p>
+            <p className="toast err" role="alert">
+              {notice ? (
+                <>
+                  <AlertIcon size={14} /> {notice}
+                </>
+              ) : (
+                ''
+              )}
+            </p>
+          </div>
         </main>
         {drawer && (
           <NetworkDrawer
@@ -253,8 +277,21 @@ export function App({ createApi = createRobotApi }: Props) {
             onTest={testConnection}
             test={test}
             onClose={() => setDrawer(null)}
+            session={
+              <TokenForm
+                connected={api !== null}
+                onSubmit={(t) => {
+                  setToken(t);
+                  setDrawer(null);
+                }}
+                onClear={() => setToken(null)}
+              />
+            }
           />
         )}
+      </div>
+      <div className="sr" role="status">
+        {connected ? 'Robot connecté.' : ''}
       </div>
     </>
   );
