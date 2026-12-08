@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react';
+
+export const CAMERA_TIMEOUT_MS = 10_000;
+
+type State = 'idle' | 'connecting' | 'active' | 'unavailable';
+
+const TEXT: Record<State, [string, string]> = {
+  idle: ['Flux non lancé', 'Tunnel SSH requis'],
+  connecting: ['Connexion en cours', 'Attente de la première image'],
+  active: ['Flux actif', ''],
+  unavailable: ['Flux indisponible', 'Vérifier que le tunnel SSH est ouvert'],
+};
+
+const ICON: Record<State, string> = { idle: '○', connecting: '◐', active: '●', unavailable: '▲' };
+
+type Props = {
+  /** Adresse du tunnel (poste local), ou null si le port saisi est invalide. */
+  url: string | null;
+};
+
+/**
+ * Flux de la caméra par tunnel SSH. Rien n'est chargé tant que l'utilisatrice n'a pas cliqué sur
+ * « Lancer le flux vidéo » : c'est la seule action qui crée l'image.
+ */
+export function CameraPanel({ url }: Props) {
+  const [state, setState] = useState<State>('idle');
+
+  useEffect(() => {
+    if (state !== 'connecting') return;
+    const id = setTimeout(() => setState('unavailable'), CAMERA_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [state]);
+
+  const running = state === 'connecting' || state === 'active';
+  const [title, hint] = TEXT[state];
+  return (
+    <section className="panel p-cam" aria-labelledby="cam-h">
+      <h2 id="cam-h" className="tele-h">
+        Flux caméra SSH
+      </h2>
+      <div className={`feed ${state}`}>
+        {running && url && (
+          <img
+            src={url}
+            alt="Flux de la caméra du robot"
+            onLoad={() => setState('active')}
+            onError={() => setState('unavailable')}
+          />
+        )}
+        {state !== 'active' && (
+          <p className="feed-msg" role="status">
+            <span aria-hidden="true">{ICON[state]}</span>
+            <b>{title}</b>
+            {hint && <small>{hint}</small>}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        className="btn"
+        disabled={!url}
+        onClick={() => setState(running ? 'idle' : 'connecting')}
+      >
+        {running
+          ? 'Arrêter le flux'
+          : state === 'unavailable'
+            ? 'Réessayer'
+            : 'Lancer le flux vidéo'}
+      </button>
+      {!url && <p className="note">Port du tunnel invalide : corriger dans « Aide SSH ».</p>}
+    </section>
+  );
+}

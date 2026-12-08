@@ -1,12 +1,20 @@
 import { useEffect } from 'react';
 
-type Props = { active: boolean; onEngage: () => void; onReset: () => void };
+type Props = { active: boolean; onEngage: () => void; onRequestRelease: () => void };
+
+const Octagon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+    <path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="currentColor" />
+    <path d="M8 8l8 8M16 8l-8 8" stroke="#ffffff" strokeWidth="2.4" />
+  </svg>
+);
 
 /**
- * Bouton d'arrêt d'urgence. Échap l'enclenche, jamais ne le réarme : le réarmement
- * demande une action volontaire sur le bouton. Aucun raccourci à caractère seul (RGAA 12.10).
+ * Arrêt d'urgence, un seul contrôle, dans l'en-tête fixe : visible et atteignable partout.
+ * Échap l'enclenche, jamais ne le relâche. Le relâcher est une action distincte
+ * (« Relâcher… »), qui demande une confirmation explicite. Aucun raccourci à caractère seul.
  */
-export function EmergencyStop({ active, onEngage, onReset }: Props) {
+export function EmergencyStop({ active, onEngage, onRequestRelease }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !active) {
@@ -19,14 +27,23 @@ export function EmergencyStop({ active, onEngage, onReset }: Props) {
   }, [active, onEngage]);
 
   return (
-    <button
-      id="estop"
-      type="button"
-      className={active ? 'estop on' : 'estop'}
-      aria-keyshortcuts="Escape"
-      onClick={active ? onReset : onEngage}
-    >
-      {active ? 'Réarmer' : "Arrêt d'urgence"}
-    </button>
+    <div className="estop-wrap">
+      <button
+        id="estop"
+        type="button"
+        className={active ? 'estop on' : 'estop'}
+        aria-keyshortcuts="Escape"
+        aria-disabled={active}
+        onClick={active ? undefined : onEngage}
+      >
+        <Octagon />
+        {active ? 'Arrêt enclenché' : "Arrêt d'urgence (Échap)"}
+      </button>
+      {active && (
+        <button type="button" className="btn estop-release" onClick={onRequestRelease}>
+          Relâcher…
+        </button>
+      )}
+    </div>
   );
 }

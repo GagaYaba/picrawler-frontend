@@ -12,6 +12,7 @@ Elle appelle l'API de [picrawler-backend](https://github.com/GagaYaba/picrawler-
 - Session par jeton (en mémoire seulement), état du robot, commandes de posture, de marche et de rotation, pulsation régulière.
 - Arrêt d'urgence, accessible depuis toute la page, et commandes clavier.
 - Aucune valeur simulée n'est affichée : une mesure absente s'affiche « — » et le robot est « non connecté » tant qu'aucune session n'est ouverte.
+- Interface en noir, blanc et gris uniquement (palette dans `src/styles/tokens.css`) ; aucun état n'est indiqué par la couleur seule. Le logo et le modèle 3D restent tels quels.
 - Pas de « Saluer » : le contrat de l'API n'a aucune route pour ce geste.
 
 ## Installation et lancement
@@ -38,10 +39,11 @@ Contrat de référence : `docs/web-services/openapi.yaml` dans [picrawler-backen
 Le flux MJPEG de `vilib` (port 9000 de la Pi) n'est plus joignable depuis le Wi-Fi : une règle de pare-feu le bloque (anomalie A-24). L'accès passe par un tunnel SSH ouvert sur le poste de l'opératrice :
 
 ```bash
-ssh -N -L 9001:127.0.0.1:9000 pi@<adresse de la Pi>
+ssh <utilisateur>@<adresse de la Pi>                          # connexion SSH
+ssh -N -L 9001:127.0.0.1:9000 <utilisateur>@<adresse de la Pi>  # tunnel de la caméra
 ```
 
-L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. L'interface ne contient pas encore de vue caméra, donc aucune adresse n'est codée dans le code.
+L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. Dans l'application, le panneau « Flux caméra SSH » ne charge rien tant que l'utilisatrice n'a pas cliqué sur « Lancer le flux vidéo ». Le tiroir « Aide SSH » compose ces deux commandes à partir de l'hôte, de l'utilisateur et des ports saisis (aucun mot de passe n'est demandé ni enregistré ; hôte, utilisateur et ports sont gardés dans le navigateur, le jeton reste en mémoire).
 
 ## Vérifications
 

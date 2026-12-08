@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { Telemetry } from '../api/robotApi';
+import type { Posture, Telemetry } from '../api/robotApi';
 import type { Snapshot } from '../scene/robotState';
 import { SceneView } from '../scene/SceneView';
-import { VideoFrame } from './VideoFrame';
 
 /** Pose de repos du modèle tant qu'aucune mesure du robot n'est reçue. */
 const REST: Snapshot = {
@@ -14,38 +13,55 @@ const REST: Snapshot = {
   headingDeg: 0,
 };
 
+const POSTURE_LABEL: Record<Posture, string> = {
+  standing: 'debout',
+  sitting: 'assis',
+  moving: 'en mouvement',
+};
+
 const ignoreServos = () => {};
 
 type Props = {
+  /** Télémétrie affichée : null sans session ou liaison perdue. */
   telemetry: Telemetry | null;
-  /** Commandes posées sur la vue. */
-  children?: React.ReactNode;
+  lost: boolean;
 };
 
-/** Modèle 3D : posture et arrêt d'urgence viennent de la télémétrie, sans mouvement inventé. */
-export function ModelPanel({ telemetry, children }: Props) {
+/**
+ * Vue 3D du robot sur une grille de sol. La posture vient de la télémétrie ; liaison perdue,
+ * la règle de sécurité du robot l'assoit et la vue le dit, avec un cadre de focus.
+ */
+export function ModelPanel({ telemetry, lost }: Props) {
   const [unavailable, setUnavailable] = useState(false);
-  const snapshot = useMemo<Snapshot>(
-    () =>
-      telemetry
-        ? { ...REST, posture: telemetry.posture, emergencyStopped: telemetry.emergencyStopped }
-        : REST,
-    [telemetry],
-  );
+  const snapshot = useMemo<Snapshot>(() => {
+    if (lost) return { ...REST, posture: 'sitting' };
+    return telemetry
+      ? { ...REST, posture: telemetry.posture, emergencyStopped: telemetry.emergencyStopped }
+      : REST;
+  }, [telemetry, lost]);
   return (
-    <section aria-label="Modèle 3D du PiCrawler">
-      <VideoFrame className="stage">
-        {unavailable ? (
-          <p className="note stage-msg">Modèle 3D indisponible.</p>
-        ) : (
-          <SceneView
-            snapshot={snapshot}
-            onUnavailable={() => setUnavailable(true)}
-            onServos={ignoreServos}
-          />
-        )}
-        {children}
-      </VideoFrame>
+    <section className={lost ? 'stage-3d lost' : 'stage-3d'} aria-label="Modèle 3D du PiCrawler">
+      <div className="floor" aria-hidden="true" />
+      {unavailable ? (
+        <p className="note stage-msg">Modèle 3D indisponible.</p>
+      ) : (
+        <SceneView
+          snapshot={snapshot}
+          onUnavailable={() => setUnavailable(true)}
+          onServos={ignoreServos}
+        />
+      )}
+      {lost && (
+        <p className="lostbanner" role="alert">
+          <span aria-hidden="true">▲</span> Liaison perdue : le robot s&apos;est immobilisé assis
+        </p>
+      )}
+      <div className="focusframe" aria-hidden="true" />
+      <p className="viewlabel">
+        {lost
+          ? 'Posture : assis — repli de sécurité'
+          : `Vue 3D — posture : ${telemetry ? POSTURE_LABEL[telemetry.posture] : '—'}`}
+      </p>
     </section>
   );
 }

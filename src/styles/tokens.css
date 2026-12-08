@@ -1,16 +1,22 @@
-/* Valeurs reprises de la Charte PiCrawler (sections 01 à 03). */
+/*
+ * Palette monochrome : noir, blanc et gris, sans aucune couleur (décision du 8 décembre 2026,
+ * exception à la charte d'origine). Les noms des variables sont conservés pour ne pas réécrire
+ * les feuilles de style ; seules leurs valeurs changent. Aucun état ne se lit par la couleur
+ * seule : chaque état porte aussi une icône, un texte ou une forme.
+ * Contrastes : #111111 sur #ffffff 18,9:1 ; #4d4d4d sur #ffffff 8,4:1 ; #4d4d4d sur #f2f2f2 7,4:1.
+ */
 :root {
-  --creme: #f3efe5;
-  --papier: #faf7f0;
-  --pierre: #d5d2c8;
-  --pierre-f: #5f5b50;
-  --encre: #14130f;
-  --cobalt: #20477d;
-  --ocre: #e1a720;
-  --ocre-f: #8a5a00;
-  --vert: #2e6b3f;
-  --rouge: #c8102e;
-  --rouge-survol: #a50d26;
+  --creme: #f2f2f2;
+  --papier: #ffffff;
+  --pierre: #c4c4c4;
+  --pierre-f: #4d4d4d;
+  --encre: #111111;
+  --cobalt: #111111;
+  --ocre: #d9d9d9;
+  --ocre-f: #4d4d4d;
+  --vert: #111111;
+  --rouge: #111111;
+  --rouge-survol: #000000;
   --blanc: #ffffff;
   --cond: 'Oswald', 'Arial Narrow', sans-serif;
   --serif: 'Newsreader', Georgia, serif;

@@ -12,6 +12,8 @@ const TELE: Telemetry = {
   cpuTemperatureCelsius: null,
 };
 
+const AUTH = 'Jeton absent ou refusé. Se reconnecter avec un jeton valide.';
+
 /** Double du client : aucun appel réseau réel. */
 function fakeApi(over: Partial<Record<keyof RobotApi, unknown>> = {}) {
   const api = {
@@ -32,31 +34,57 @@ async function openSession(api: ReturnType<typeof fakeApi>) {
   const createApi = vi.fn(() => api);
   const user = userEvent.setup();
   render(<App createApi={createApi as never} />);
-  await user.type(screen.getByLabelText("Jeton de l'opératrice"), 'secret');
+  await user.type(screen.getByLabelText("Jeton de l'utilisatrice"), 'secret');
   await user.click(screen.getByRole('button', { name: 'Ouvrir la session' }));
   return { user, createApi };
 }
 
+const noApp = () => render(<App createApi={vi.fn() as never} />);
+const header = () => screen.getByRole('banner');
+const stopButton = () => screen.getByRole('button', { name: /Arrêt (d'urgence|enclenché)/ });
+
+beforeEach(() => localStorage.clear());
+
 describe('shell', () => {
   it('exposes skip links to the content and to the emergency stop', () => {
-    render(<App createApi={vi.fn() as never} />);
+    noApp();
     expect(screen.getByRole('link', { name: 'Aller au contenu' })).toHaveAttribute('href', '#main');
     expect(screen.getByRole('link', { name: /arrêt d'urgence/ })).toHaveAttribute('href', '#estop');
   });
 
-  it('shows the 3D model area and no simulated robot data before a session', () => {
+  it('shows every block of the studio, with « — » and no simulated data before a session', () => {
     const createApi = vi.fn();
     render(<App createApi={createApi as never} />);
     expect(screen.getByRole('region', { name: 'Modèle 3D du PiCrawler' })).toBeInTheDocument();
-    expect(screen.getByText('Robot non connecté.')).toBeInTheDocument();
-    const tele = screen.getByRole('region', { name: 'État du robot' });
-    expect(within(tele).getAllByText('—')).toHaveLength(5);
+    for (const name of [
+      'Télémétrie',
+      'Commandes de déplacement',
+      'Flux caméra SSH',
+      'Servomoteurs (4 pattes)',
+    ]) {
+      expect(screen.getByRole('region', { name })).toBeInTheDocument();
+    }
+    expect(within(header()).getByText('Non connecté')).toBeInTheDocument();
+    expect(within(header()).getAllByText('—')).toHaveLength(3); // pulsation, batterie, CPU
+    expect(screen.getByText('Vue 3D — posture : —')).toBeInTheDocument();
     expect(createApi).not.toHaveBeenCalled();
   });
 
   it('has no « Saluer » control: the contract has no route for it', () => {
-    render(<App createApi={vi.fn() as never} />);
+    noApp();
     expect(screen.queryByRole('button', { name: 'Saluer' })).not.toBeInTheDocument();
+  });
+
+  it('marks what the v1 contract cannot provide as « non mesuré » or unavailable', () => {
+    noApp();
+    const tele = screen.getByRole('region', { name: 'Télémétrie' });
+    expect(within(tele).getByText('non mesuré')).toBeInTheDocument();
+    const servos = screen.getByRole('region', { name: 'Servomoteurs (4 pattes)' });
+    expect(within(servos).getAllByText('non mesuré')).toHaveLength(4);
+    expect(within(servos).queryByText(/\bOK\b/)).not.toBeInTheDocument();
+    const calib = within(servos).getByRole('button', { name: 'Calibration & Diagnostics' });
+    expect(calib).toBeDisabled();
+    expect(calib).toHaveAccessibleDescription("Non disponible dans l'API v1.");
   });
 });
 
@@ -68,53 +96,83 @@ describe('session and token', () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(document.cookie).not.toContain('secret');
     expect(window.location.href).not.toContain('secret');
-    expect(screen.queryByLabelText("Jeton de l'opératrice")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Jeton de l'utilisatrice")).not.toBeInTheDocument();
     setItem.mockRestore();
   });
 
   it('closing the session forgets the token and the robot data', async () => {
     const { user } = await openSession(fakeApi());
-    await screen.findByText('Robot connecté.');
+    await waitFor(() => expect(within(header()).getByText('Connecté')).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Fermer la session' }));
-    expect(screen.getByLabelText("Jeton de l'opératrice")).toHaveValue('');
-    expect(screen.getByText('Robot non connecté.')).toBeInTheDocument();
+    expect(screen.getByLabelText("Jeton de l'utilisatrice")).toHaveValue('');
+    expect(within(header()).getByText('Non connecté')).toBeInTheDocument();
   });
 });
 
 describe('telemetry', () => {
-  it('shows the measures, « — » for an absent one, and sends heartbeats', async () => {
-    const api = fakeApi({
-      telemetry: vi.fn(async () => ({ ...TELE, batteryVoltage: 7.64 })),
-    });
+  it('shows measures with their level, « — » for an absent one, and sends heartbeats', async () => {
+    const api = fakeApi({ telemetry: vi.fn(async () => ({ ...TELE, batteryVoltage: 7.64 })) });
     await openSession(api);
-    const tele = screen.getByRole('region', { name: 'État du robot' });
+    const tele = screen.getByRole('region', { name: 'Télémétrie' });
     await waitFor(() => expect(within(tele).getByText('7,6 V')).toBeInTheDocument());
-    expect(within(tele).getByText('Assis')).toBeInTheDocument();
-    expect(within(tele).getByText('—')).toBeInTheDocument(); // température absente
+    expect(within(tele).getByText(/Normal/)).toBeInTheDocument();
+    // Température absente : « — » et aucun niveau.
+    expect(within(tele).getAllByText('—').length).toBeGreaterThanOrEqual(1);
+    expect(within(tele).queryByText(/Alerte/)).not.toBeInTheDocument();
+    expect(within(header()).getByText('7,6 V')).toBeInTheDocument();
+    expect(screen.getByText('Vue 3D — posture : assis')).toBeInTheDocument();
     expect(api.heartbeat).toHaveBeenCalled();
   });
 
-  it('shows the French message when the token is refused', async () => {
+  it('flags a battery under the provisional threshold with text and a shape', async () => {
+    const api = fakeApi({ telemetry: vi.fn(async () => ({ ...TELE, batteryVoltage: 6.9 })) });
+    await openSession(api);
+    const tele = screen.getByRole('region', { name: 'Télémétrie' });
+    expect(await within(tele).findByText(/Alerte/)).toBeInTheDocument();
+  });
+
+  it('follows the posture reported by the robot', async () => {
+    const api = fakeApi({ telemetry: vi.fn(async () => ({ ...TELE, posture: 'standing' })) });
+    await openSession(api);
+    expect(await screen.findByText('Vue 3D — posture : debout')).toBeInTheDocument();
+  });
+});
+
+describe('lost link', () => {
+  it('shows the lost state, hides stale values and opens the network assistant', async () => {
     const api = fakeApi({
       heartbeat: vi.fn(async () => {
-        throw new ApiError(
-          'auth',
-          'Jeton absent ou refusé. Se reconnecter avec un jeton valide.',
-          401,
-        );
+        throw new ApiError('auth', AUTH, 401);
       }),
     });
     await openSession(api);
-    expect(await screen.findByText(/Jeton absent ou refusé/)).toBeInTheDocument();
-    expect(await screen.findByText('Liaison perdue.')).toBeInTheDocument();
+    expect(await within(header()).findByText('Liaison perdue')).toBeInTheDocument();
+    expect(within(header()).getAllByText('—')).toHaveLength(3);
+    expect(
+      screen.getByText("Liaison perdue : le robot s'est immobilisé assis", { exact: false }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Posture : assis — repli de sécurité')).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(AUTH)).length).toBeGreaterThan(0);
+    const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    expect(within(drawer).getByText(/Liaison perdue/)).toBeInTheDocument();
+    // Commandes fermées.
+    expect(screen.getByRole('button', { name: 'Debout' })).toBeDisabled();
   });
 });
 
 describe('commands', () => {
   it('are closed before a session', () => {
-    render(<App createApi={vi.fn() as never} />);
+    noApp();
     expect(screen.getByRole('button', { name: 'Debout' })).toBeDisabled();
-    expect(screen.getByText('Ouvrir une session pour commander')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Avancer' })).toBeDisabled();
+    expect(screen.getByText('Ouvrir une session pour commander.')).toBeInTheDocument();
+  });
+
+  it('limit the speed slider to 20–70', () => {
+    noApp();
+    const slider = screen.getByRole('slider');
+    expect(slider).toHaveAttribute('min', '20');
+    expect(slider).toHaveAttribute('max', '70');
   });
 
   it('send posture, walk and turn with the chosen speed and steps', async () => {
@@ -135,6 +193,14 @@ describe('commands', () => {
     await user.click(screen.getByRole('button', { name: 'Droite' }));
     await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 3, 40));
     expect(await screen.findByText('Tourner à droite : effectué.')).toBeInTheDocument();
+  });
+
+  it('answer the arrow keys when a key of the pad has the focus', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    screen.getByRole('button', { name: 'Avancer' }).focus();
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 2, 40));
   });
 
   it('refuse an invalid step count without calling the robot', async () => {
@@ -161,7 +227,7 @@ describe('commands', () => {
     });
     const { user } = await openSession(api);
     await user.click(screen.getByRole('button', { name: 'Assis' }));
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(await screen.findByText(`▲ ${text}`)).toBeInTheDocument();
   });
 
   it('never replay a walk that failed', async () => {
@@ -172,7 +238,7 @@ describe('commands', () => {
     });
     const { user } = await openSession(api);
     await user.click(screen.getByRole('button', { name: 'Avancer' }));
-    await screen.findByText('Erreur du robot.');
+    await screen.findByText('▲ Erreur du robot.');
     await new Promise((r) => setTimeout(r, 1200));
     expect(api.walk).toHaveBeenCalledTimes(1);
   });
@@ -193,69 +259,253 @@ describe('commands', () => {
 });
 
 describe('emergency stop', () => {
-  it('engages on Escape and is not released by a second Escape', async () => {
+  it('sits in the header and engages on Escape, which never releases it', async () => {
     const user = userEvent.setup();
-    render(<App createApi={vi.fn() as never} />);
+    noApp();
+    expect(header()).toContainElement(stopButton());
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: 'Réarmer' })).toBeInTheDocument();
+    expect(stopButton()).toHaveTextContent('Arrêt enclenché');
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: 'Réarmer' })).toBeInTheDocument();
-  });
-
-  it('is released only by an explicit action on the button', async () => {
-    const user = userEvent.setup();
-    render(<App createApi={vi.fn() as never} />);
-    await user.click(screen.getByRole('button', { name: "Arrêt d'urgence" }));
-    await user.click(screen.getByRole('button', { name: 'Réarmer' }));
-    expect(screen.getByRole('button', { name: "Arrêt d'urgence" })).toBeInTheDocument();
+    expect(stopButton()).toHaveTextContent('Arrêt enclenché');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('has no single-character keyboard shortcut', async () => {
     const user = userEvent.setup();
-    render(<App createApi={vi.fn() as never} />);
+    noApp();
     await user.keyboard('12 ');
-    expect(screen.getByRole('button', { name: "Arrêt d'urgence" })).toBeInTheDocument();
+    expect(stopButton()).toHaveTextContent("Arrêt d'urgence (Échap)");
   });
 
-  it('Escape sends the stop, closes the commands, and only the button releases it', async () => {
+  it('is released only by « Relâcher… » then an explicit confirmation', async () => {
+    const user = userEvent.setup();
+    noApp();
+    await user.click(stopButton());
+    await user.click(screen.getByRole('button', { name: 'Relâcher…' }));
+    const dialog = screen.getByRole('alertdialog', { name: /Relâcher l'arrêt d'urgence/ });
+    expect(within(dialog).getByRole('button', { name: 'Annuler' })).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer le relâchement' }));
+    expect(stopButton()).toHaveTextContent("Arrêt d'urgence (Échap)");
+  });
+
+  it('keeps the stop engaged when the confirmation is cancelled or dismissed with Escape', async () => {
+    const user = userEvent.setup();
+    noApp();
+    await user.click(stopButton());
+    await user.click(screen.getByRole('button', { name: 'Relâcher…' }));
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Relâcher…' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(stopButton()).toHaveTextContent('Arrêt enclenché');
+  });
+
+  it('the Stop key of the pad engages the emergency stop', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);
-    await screen.findByText('Robot connecté.');
+    await user.click(screen.getByRole('button', { name: /^Stop/ }));
+    await waitFor(() => expect(api.emergencyStop).toHaveBeenCalledTimes(1));
+    expect(stopButton()).toHaveTextContent('Arrêt enclenché');
+  });
+
+  it('Escape sends the stop, closes the commands, and only the confirmation releases it', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    await waitFor(() => expect(within(header()).getByText('Connecté')).toBeInTheDocument());
     await user.keyboard('{Escape}');
     await waitFor(() => expect(api.emergencyStop).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('button', { name: 'Debout' })).toBeDisabled();
     await user.keyboard('{Escape}');
     expect(api.resetEmergencyStop).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Réarmer' }));
+    await user.click(screen.getByRole('button', { name: 'Relâcher…' }));
+    expect(api.resetEmergencyStop).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirmer le relâchement' }));
     await waitFor(() => expect(api.resetEmergencyStop).toHaveBeenCalledTimes(1));
-    expect(await screen.findByRole('button', { name: "Arrêt d'urgence" })).toBeInTheDocument();
+    await waitFor(() => expect(stopButton()).toHaveTextContent("Arrêt d'urgence (Échap)"));
   });
 
   it('keeps the stop engaged when the release fails', async () => {
     const api = fakeApi({
       resetEmergencyStop: vi.fn(async () => {
-        throw new ApiError(
-          'auth',
-          'Jeton absent ou refusé. Se reconnecter avec un jeton valide.',
-          401,
-        );
+        throw new ApiError('auth', AUTH, 401);
       }),
     });
     const { user } = await openSession(api);
     await user.keyboard('{Escape}');
-    await user.click(await screen.findByRole('button', { name: 'Réarmer' }));
-    expect(await screen.findAllByText(/Jeton absent ou refusé/)).not.toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Réarmer' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Relâcher…' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmer le relâchement' }));
+    expect(await screen.findAllByText(new RegExp(AUTH))).not.toHaveLength(0);
+    expect(stopButton()).toHaveTextContent('Arrêt enclenché');
   });
 
-  it('shows an engaged stop reported by the robot, reachable from the footer', async () => {
-    const api = fakeApi({
-      telemetry: vi.fn(async () => ({ ...TELE, emergencyStopped: true })),
-    });
+  it('shows an engaged stop reported by the robot, in the header', async () => {
+    const api = fakeApi({ telemetry: vi.fn(async () => ({ ...TELE, emergencyStopped: true })) });
     await openSession(api);
-    expect(await screen.findByRole('button', { name: 'Réarmer' })).toBeInTheDocument();
-    expect(screen.getByRole('contentinfo', { name: 'Sécurité' })).toContainElement(
-      screen.getByRole('button', { name: 'Réarmer' }),
-    );
+    await waitFor(() => expect(stopButton()).toHaveTextContent('Arrêt enclenché'));
+    expect(header()).toContainElement(screen.getByRole('button', { name: 'Relâcher…' }));
+  });
+});
+
+describe('camera feed', () => {
+  it('loads nothing until the user clicks « Lancer le flux vidéo »', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const cam = screen.getByRole('region', { name: 'Flux caméra SSH' });
+    expect(within(cam).getByText('Flux non lancé')).toBeInTheDocument();
+    expect(within(cam).getByText('Tunnel SSH requis')).toBeInTheDocument();
+    expect(cam.querySelector('img')).toBeNull();
+    await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
+    expect(within(cam).getByText('Connexion en cours')).toBeInTheDocument();
+    expect(cam.querySelector('img')).toHaveAttribute('src', 'http://127.0.0.1:9001/mjpg');
+  });
+
+  it('goes active on the first image, and can be stopped', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const cam = screen.getByRole('region', { name: 'Flux caméra SSH' });
+    await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
+    const img = cam.querySelector('img')!;
+    img.dispatchEvent(new Event('load'));
+    await waitFor(() => expect(within(cam).queryByText('Connexion en cours')).toBeNull());
+    expect(
+      within(cam).getByRole('img', { name: 'Flux de la caméra du robot' }),
+    ).toBeInTheDocument();
+    await user.click(within(cam).getByRole('button', { name: 'Arrêter le flux' }));
+    expect(cam.querySelector('img')).toBeNull();
+  });
+
+  it('reports an unavailable feed', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const cam = screen.getByRole('region', { name: 'Flux caméra SSH' });
+    await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
+    cam.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(await within(cam).findByText('Flux indisponible')).toBeInTheDocument();
+    expect(within(cam).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
+  });
+});
+
+describe('network and SSH assistant', () => {
+  const openDrawer = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Aide SSH' }));
+    return screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+  };
+
+  it('builds the documented commands from what the user types, with no password field', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    expect(within(drawer).getByText('Saisir l’hôte et l’utilisateur')).toBeInTheDocument();
+    await user.type(within(drawer).getByLabelText('Hôte du robot'), 'robot.local');
+    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
+    expect(within(drawer).getByText('ssh pi@robot.local')).toBeInTheDocument();
+    expect(
+      within(drawer).getByText('ssh -N -L 9001:127.0.0.1:9000 pi@robot.local'),
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText("Aucun mot de passe n'est enregistré.")).toBeInTheDocument();
+    expect(drawer.querySelector('input[type="password"]')).toBeNull();
+    // Hôte et utilisateur : sans secret, conservés ; rien d'autre.
+    expect(localStorage.getItem('piwee.connection')).toContain('robot.local');
+  });
+
+  it('refuses characters that are unsafe in a terminal', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    await user.type(within(drawer).getByLabelText('Hôte du robot'), 'a;rm -rf');
+    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
+    expect(within(drawer).getByText('Saisir l’hôte et l’utilisateur')).toBeInTheDocument();
+    expect(within(drawer).getByText('▲ Caractères non admis.')).toBeInTheDocument();
+  });
+
+  it('copies a command to the clipboard', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    await user.type(within(drawer).getByLabelText('Hôte du robot'), 'robot.local');
+    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await user.click(within(drawer).getByRole('button', { name: 'Copier : Connexion SSH' }));
+    expect(writeText).toHaveBeenCalledWith('ssh pi@robot.local');
+    expect(await within(drawer).findByText('✓ Copié')).toBeInTheDocument();
+  });
+
+  it('switches between the three terminals with the arrow keys', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    const tabs = within(drawer).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['PowerShell', 'CMD', 'Bash']);
+    tabs[0].focus();
+    await user.keyboard('{ArrowRight}');
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('does not claim the PC Wi-Fi is verified until the user confirms it', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    expect(within(drawer).getByText('Non vérifiable par le navigateur')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('checkbox'));
+    expect(within(drawer).getByText('✓ Confirmé par l’utilisatrice')).toBeInTheDocument();
+  });
+
+  it('« Tester la connexion » is closed without a session', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    expect(within(drawer).getByRole('button', { name: 'Tester la connexion' })).toBeDisabled();
+  });
+
+  it('« Tester la connexion » calls telemetry and shows the result', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    const drawer = await openDrawer(user);
+    const telemetry = api.telemetry as unknown as { mock: { calls: unknown[] } };
+    const calls = telemetry.mock.calls.length;
+    await user.click(within(drawer).getByRole('button', { name: 'Tester la connexion' }));
+    expect(await within(drawer).findByText(/Le robot répond/)).toBeInTheDocument();
+    expect(telemetry.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  it('« Tester la connexion » shows the French error', async () => {
+    const api = fakeApi({
+      telemetry: vi.fn(async () => {
+        throw new ApiError('auth', AUTH, 401);
+      }),
+    });
+    const { user } = await openSession(api);
+    const drawer = await openDrawer(user);
+    await user.click(within(drawer).getByRole('button', { name: 'Tester la connexion' }));
+    expect(await within(drawer).findByText(`▲ ${AUTH}`)).toBeInTheDocument();
+  });
+
+  it('maintenance needs two steps and its final action is unavailable in the v1 API', async () => {
+    const user = userEvent.setup();
+    noApp();
+    await user.click(screen.getByRole('button', { name: 'Maintenance' }));
+    const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    for (const [label, confirm] of [
+      ['Redémarrer le robot', 'Confirmer le redémarrage'],
+      ['Mettre à jour le logiciel', 'Confirmer la mise à jour'],
+    ]) {
+      await user.click(within(drawer).getByRole('button', { name: label }));
+      const final = within(drawer).getByRole('button', { name: confirm });
+      expect(final).toBeDisabled();
+      await user.click(final);
+      expect(final).toBeDisabled();
+      expect(final).toHaveAccessibleDescription("Non disponible dans l'API v1.");
+      await user.click(within(drawer).getAllByRole('button', { name: 'Annuler' })[0]);
+    }
+  });
+
+  it('closes with its button', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    await user.click(within(drawer).getByRole('button', { name: "Fermer l'assistant" }));
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 });

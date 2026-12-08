@@ -3,7 +3,7 @@ import { useRef } from 'react';
 type Props = { connected: boolean; onSubmit: (token: string) => void; onClear: () => void };
 
 /**
- * Saisie du jeton de l'opératrice. Il ne vit qu'en mémoire (état de l'application) : ni stockage
+ * Saisie du jeton de l'utilisatrice. Il ne vit qu'en mémoire (état de l'application) : ni stockage
  * du navigateur, ni URL. Le champ est vidé dès l'envoi.
  */
 export function TokenForm({ connected, onSubmit, onClear }: Props) {
@@ -12,10 +12,8 @@ export function TokenForm({ connected, onSubmit, onClear }: Props) {
   if (connected) {
     return (
       <div className="tokenform">
-        <p className="note">
-          Session ouverte. Le jeton reste en mémoire et disparaît à la fermeture.
-        </p>
-        <button type="button" className="btn" onClick={onClear}>
+        <span>Session ouverte. Le jeton reste en mémoire et disparaît à la fermeture.</span>
+        <button type="button" className="btn small" onClick={onClear}>
           Fermer la session
         </button>
       </div>
@@ -32,7 +30,7 @@ export function TokenForm({ connected, onSubmit, onClear }: Props) {
         onSubmit(value);
       }}
     >
-      <label htmlFor="token">Jeton de l&apos;opératrice</label>
+      <label htmlFor="token">Jeton de l&apos;utilisatrice</label>
       <input id="token" ref={input} type="password" autoComplete="off" required />
       <button type="submit" className="btn primary">
         Ouvrir la session
