@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { FrameModeContext } from './StopContext';
 
-export type Key = 'sit' | 'stand' | 'wave' | 'forward' | 'backward' | 'left' | 'right';
+export type Key = 'sit' | 'stand' | 'forward' | 'backward' | 'left' | 'right';
 
 const ARROWS: Record<string, Key> = {
   ArrowUp: 'forward',
@@ -14,7 +14,6 @@ const GLYPH: Record<string, string> = { forward: '↑', backward: '↓', left: '
 const LABEL: Record<Key, string> = {
   sit: 'Assis',
   stand: 'Debout',
-  wave: 'Saluer',
   forward: 'Avancer',
   backward: 'Reculer',
   left: 'Gauche',
@@ -23,7 +22,7 @@ const LABEL: Record<Key, string> = {
 
 type Props = {
   /** Poses proposées, dans l'ordre d'affichage. */
-  poses: readonly ('sit' | 'stand' | 'wave')[];
+  poses: readonly ('sit' | 'stand')[];
   disabled: boolean;
   /** Libellé court de l'état des commandes, affiché seulement quand elles sont fermées. */
   gate?: string;

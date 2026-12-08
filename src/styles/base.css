@@ -1891,3 +1891,53 @@ input::placeholder {
 .plan-first {
   border-top: 0;
 }
+
+/* Session, commandes et état du robot */
+main > .plate,
+main > section[aria-label] {
+  margin-block: 16px;
+}
+.tele-h {
+  font: 500 14px/1 var(--cond);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 10px;
+}
+.tokenform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.tokenform label,
+.plate label {
+  font: 500 13px/1.2 var(--cond);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tokenform input,
+.plate input[type='number'] {
+  min-height: 44px;
+  border: 1px solid var(--encre);
+  background: var(--blanc);
+  color: var(--encre);
+  padding: 0 12px;
+  font: 400 16px/1 var(--serif);
+  border-radius: 0;
+}
+.tokenform input {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+.plate input[type='number'] {
+  width: 96px;
+}
+.cmd-out {
+  min-height: 1.5em;
+  margin-top: 10px;
+  font-size: 15px;
+}
+.cmd-out.err {
+  margin-top: 0;
+  color: var(--rouge);
+}

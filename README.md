@@ -9,8 +9,10 @@ Elle appelle l'API de [picrawler-backend](https://github.com/GagaYaba/picrawler-
 - Logo et charte graphique (`src/styles/tokens.css`).
 - Modèle 3D du robot (`public/models/picrawler_rig.glb`) et scène three.js (`src/scene/`).
 - Client de l'API de contrôle v1 du backend (`src/api/`) et suivi de la liaison avec le robot (`src/hooks/useRobotLink.ts`).
+- Session par jeton (en mémoire seulement), état du robot, commandes de posture, de marche et de rotation, pulsation régulière.
 - Arrêt d'urgence, accessible depuis toute la page, et commandes clavier.
-- Aucune valeur simulée n'est affichée : une mesure absente s'affiche « — » et le robot est « non connecté » tant que le backend ne fournit pas de mesure.
+- Aucune valeur simulée n'est affichée : une mesure absente s'affiche « — » et le robot est « non connecté » tant qu'aucune session n'est ouverte.
+- Pas de « Saluer » : le contrat de l'API n'a aucune route pour ce geste.
 
 ## Installation et lancement
 
