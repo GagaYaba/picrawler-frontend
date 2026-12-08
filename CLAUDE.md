@@ -1,6 +1,6 @@
 # picrawler-frontend
 
-Application de surveillance et de réparation de PeeWee (React 19, TypeScript, Vite, three.js). Interface en français.
+Application de surveillance et de réparation de PiWee (React 19, TypeScript, Vite, three.js). Interface en français.
 
 Vérifier avant de finir (coller les lignes de résumé) :
 npm ci

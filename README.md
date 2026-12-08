@@ -1,6 +1,6 @@
 # picrawler-frontend
 
-Application web de supervision, de réparation et de gestion de PeeWee, robot compagnon construit sur le SunFounder PiCrawler. React 19, TypeScript, Vite et three.js ; interface en français ; objectif d'accessibilité RGAA 4.1.2 (niveau AA).
+Application web de supervision, de réparation et de gestion de PiWee, robot compagnon construit sur le SunFounder PiCrawler. React 19, TypeScript, Vite et three.js ; interface en français ; objectif d'accessibilité RGAA 4.1.2 (niveau AA).
 
 Elle appelle l'API de [picrawler-backend](https://github.com/GagaYaba/picrawler-backend). Dépôt du projet : [picrawler-control](https://github.com/GagaYaba/picrawler-control).
 
