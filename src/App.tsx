@@ -5,19 +5,14 @@ import { CameraPanel } from './components/CameraPanel';
 import { EmergencyStop } from './components/EmergencyStop';
 import { ModelPanel } from './components/ModelPanel';
 import { MovementPanel, type Move, type Pose } from './components/MovementPanel';
-import {
-  NetworkDrawer,
-  type DrawerSection,
-  type LinkKind,
-  type TestResult,
-} from './components/NetworkDrawer';
+import { NetworkDrawer, type LinkKind, type TestResult } from './components/NetworkDrawer';
 import { ReleaseConfirm } from './components/ReleaseConfirm';
 import { ServoPanel } from './components/ServoPanel';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { TokenForm } from './components/TokenForm';
 import { cameraUrl, loadConnection, saveConnection, type Connection } from './domain/connection';
 import { ABSENT, formatMeasure } from './domain/format';
-import { AlertIcon, GearIcon, HeartIcon, HelpIcon } from './components/icons';
+import { AlertIcon, HeartIcon, HelpIcon } from './components/icons';
 import { useCommands } from './hooks/useCommands';
 import { useEmergencyStop } from './hooks/useEmergencyStop';
 import { useRobotLink } from './hooks/useRobotLink';
@@ -95,13 +90,13 @@ export function App({ createApi = createRobotApi }: Props) {
 
   // Assistant réseau et SSH.
   // Ouvert au départ : la saisie du jeton s'y trouve ; il se referme à l'ouverture de la session.
-  const [drawer, setDrawer] = useState<DrawerSection | null>('ssh');
+  const [drawer, setDrawer] = useState(true);
   const [test, setTest] = useState<TestResult>(null);
   const [wasLost, setWasLost] = useState(false);
   // La perte de liaison ouvre l'assistant, sans déplacer le focus.
   if (lost !== wasLost) {
     setWasLost(lost);
-    if (lost) setDrawer((d) => d ?? 'ssh');
+    if (lost) setDrawer(true);
   }
   const testConnection = api
     ? async () => {
@@ -178,20 +173,11 @@ export function App({ createApi = createRobotApi }: Props) {
           <button
             type="button"
             className="btn"
-            aria-pressed={drawer === 'ssh'}
+            aria-pressed={drawer}
             aria-controls="drawer"
-            onClick={() => setDrawer((d) => (d === 'ssh' ? null : 'ssh'))}
+            onClick={() => setDrawer((d) => !d)}
           >
             <HelpIcon /> Aide SSH
-          </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={drawer === 'maintenance'}
-            aria-controls="drawer"
-            onClick={() => setDrawer((d) => (d === 'maintenance' ? null : 'maintenance'))}
-          >
-            <GearIcon /> Maintenance
           </button>
           <EmergencyStop active={estop} onEngage={engage} onRequestRelease={stop.askRelease} />
         </div>
@@ -220,7 +206,7 @@ export function App({ createApi = createRobotApi }: Props) {
               onStop={engage}
             />
           </div>
-          <div className="col col-right" hidden={drawer !== null}>
+          <div className="col col-right" hidden={drawer}>
             <CameraPanel url={cameraUrl(connection)} />
             <ServoPanel />
           </div>
@@ -241,20 +227,19 @@ export function App({ createApi = createRobotApi }: Props) {
         </main>
         {drawer && (
           <NetworkDrawer
-            section={drawer}
             link={linkKind}
             apiUrl={API_URL}
             connection={connection}
             onConnection={updateConnection}
             onTest={testConnection}
             test={test}
-            onClose={() => setDrawer(null)}
+            onClose={() => setDrawer(false)}
             session={
               <TokenForm
                 connected={api !== null}
                 onSubmit={(t) => {
                   setToken(t);
-                  setDrawer(null);
+                  setDrawer(false);
                 }}
                 onClear={() => setToken(null)}
               />

@@ -1,12 +1,16 @@
-import { useCallback, useId, useRef, useState } from 'react';
-import {
-  clampOffset,
-  loadLayout,
-  saveLayout,
-  type Box,
-  type CardLayout,
-  type Offset,
-} from '../domain/layout';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { clampOffset, loadLayout, saveLayout, type Box, type CardLayout } from '../domain/layout';
+
+/**
+ * Cadre de la carte sans son décalage : position de mise en page (indifférente à `transform`, donc
+ * exacte même pendant une transition) dans le repère du parent positionné.
+ */
+function naturalBox(el: HTMLElement): Box {
+  const parent = el.offsetParent?.getBoundingClientRect();
+  const left = (parent?.left ?? 0) + el.offsetLeft;
+  const top = (parent?.top ?? 0) + el.offsetTop;
+  return { left, top, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
+}
 
 const STEP = 16;
 const BIG_STEP = 64;
@@ -66,29 +70,51 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
   const frame = useRef(0);
   const [layout, setLayout] = useState<CardLayout>(() => loadLayout(id));
   const [dragging, setDragging] = useState(false);
+  const current = useRef(layout);
+  useEffect(() => {
+    current.current = layout;
+  });
 
-  /** Garde la carte dans la zone, en comparant son cadre sans décalage à celui de la zone. */
-  const clamp = useCallback((x: number, y: number, from: Offset) => {
+  // Une carte qui change de taille (réduite ou développée, fenêtre redimensionnée) reste entière
+  // dans la vue : les cartes du bas grandissent vers le haut et ne doivent pas passer sous le bandeau.
+  useEffect(() => {
+    const el = ref.current;
+    const zone = el?.closest('.studio');
+    if (!el || !zone || typeof ResizeObserver === 'undefined') return;
+    const fit = () => {
+      if (drag.current) return;
+      const cur = current.current;
+      const next = clampOffset(
+        { x: cur.x, y: cur.y },
+        naturalBox(el),
+        zone.getBoundingClientRect(),
+      );
+      if (next.x === cur.x && next.y === cur.y) return;
+      const value = { ...next, collapsed: cur.collapsed };
+      setLayout(value);
+      saveLayout(id, value);
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    ro.observe(zone);
+    return () => ro.disconnect();
+  }, [id]);
+
+  /** Garde la carte dans la zone, d'après son cadre sans décalage. */
+  const clamp = useCallback((x: number, y: number) => {
     const el = ref.current;
     const zone = el?.closest('.studio');
     if (!el || !zone) return { x, y };
-    const r = el.getBoundingClientRect();
-    const natural = {
-      left: r.left - from.x,
-      top: r.top - from.y,
-      right: r.right - from.x,
-      bottom: r.bottom - from.y,
-    };
-    return clampOffset({ x, y }, natural, zone.getBoundingClientRect());
+    return clampOffset({ x, y }, naturalBox(el), zone.getBoundingClientRect());
   }, []);
 
   const place = useCallback(
     (x: number, y: number, collapsed: boolean) => {
-      const next = { ...clamp(x, y, layout), collapsed };
+      const next = { ...clamp(x, y), collapsed };
       setLayout(next);
       saveLayout(id, next);
     },
-    [id, layout, clamp],
+    [id, clamp],
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -113,7 +139,6 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
     const el = ref.current;
-    const r = el?.getBoundingClientRect();
     const zone = el?.closest('.studio')?.getBoundingClientRect() ?? null;
     drag.current = {
       px: e.clientX,
@@ -122,14 +147,7 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
       oy: layout.y,
       x: layout.x,
       y: layout.y,
-      natural: r
-        ? {
-            left: r.left - layout.x,
-            top: r.top - layout.y,
-            right: r.right - layout.x,
-            bottom: r.bottom - layout.y,
-          }
-        : { left: 0, top: 0, right: 0, bottom: 0 },
+      natural: el ? naturalBox(el) : { left: 0, top: 0, right: 0, bottom: 0 },
       zone,
     };
     e.currentTarget.setPointerCapture?.(e.pointerId);

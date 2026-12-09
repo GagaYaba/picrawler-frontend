@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { isName, isPort, sshCommands, type Connection } from '../domain/connection';
 import { AlertIcon, CloseIcon, DownloadIcon, RestartIcon } from './icons';
 
 export type TestResult = { ok: boolean; text: string } | null;
-export type DrawerSection = 'ssh' | 'maintenance';
 export type LinkKind = 'none' | 'connecting' | 'ok' | 'lost';
 
 /** Port de l'API d'après VITE_API_URL ; « — » si l'adresse n'est pas lisible. */
@@ -19,7 +18,6 @@ function apiPort(url: string): string {
 const SHELLS = ['PowerShell', 'CMD', 'Bash'] as const;
 
 type Props = {
-  section: DrawerSection;
   link: LinkKind;
   apiUrl: string;
   connection: Connection;
@@ -125,25 +123,13 @@ export function NetworkDrawer(p: Props) {
   const [wifi, setWifi] = useState(false);
   const [shell, setShell] = useState<(typeof SHELLS)[number]>('PowerShell');
   const [testing, setTesting] = useState(false);
-  const panel = useRef<HTMLElement>(null);
-  const maintenance = useRef<HTMLElement>(null);
   const c = p.connection;
   const cmd = sshCommands(c);
   const set = (k: keyof Connection) => (e: React.ChangeEvent<HTMLInputElement>) =>
     p.onConnection({ ...c, [k]: e.target.value.trim() });
 
-  useEffect(() => {
-    // Fait défiler le seul tiroir : scrollIntoView déplacerait aussi la page (bandeau et arrêt
-    // d'urgence hors de vue) alors que la page ne défile pas.
-    const box = panel.current;
-    const target = maintenance.current;
-    if (p.section === 'maintenance' && box && target) {
-      box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    }
-  }, [p.section]);
-
   return (
-    <aside id="drawer" ref={panel} className="drawer" aria-labelledby="drawer-h">
+    <aside id="drawer" className="drawer" aria-labelledby="drawer-h">
       <div className="drawer-top">
         <h2 id="drawer-h" className="card-h">
           Assistant réseau &amp; SSH
@@ -284,7 +270,7 @@ export function NetworkDrawer(p: Props) {
         <p className="note">Aucun mot de passe n&apos;est enregistré.</p>
       </section>
 
-      <section ref={maintenance} aria-labelledby="maint-h">
+      <section aria-labelledby="maint-h">
         <h3 id="maint-h">Maintenance sécurisée</h3>
         <p className="note">Confirmation en 2 temps. Validation explicite en deux étapes.</p>
         <TwoStep

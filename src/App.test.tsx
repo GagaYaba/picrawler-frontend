@@ -180,22 +180,18 @@ describe('lost link', () => {
 });
 
 describe('header views', () => {
-  it('keeps the button of the open view pressed, and both open the same drawer', async () => {
+  it('has one « Aide SSH » button, black while its drawer is open, and no « Maintenance » button', async () => {
     const user = userEvent.setup();
     noApp();
+    expect(screen.queryByRole('button', { name: 'Maintenance' })).not.toBeInTheDocument();
     const ssh = screen.getByRole('button', { name: 'Aide SSH' });
-    const maint = screen.getByRole('button', { name: 'Maintenance' });
     expect(ssh).toHaveAttribute('aria-pressed', 'false');
     await user.click(ssh);
     expect(ssh).toHaveAttribute('aria-pressed', 'true');
-    expect(maint).toHaveAttribute('aria-pressed', 'false');
-    await user.click(maint);
-    expect(maint).toHaveAttribute('aria-pressed', 'true');
-    expect(ssh).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getAllByRole('complementary')).toHaveLength(1);
-    await user.click(maint);
+    await user.click(ssh);
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
-    expect(maint).toHaveAttribute('aria-pressed', 'false');
+    expect(ssh).toHaveAttribute('aria-pressed', 'false');
   });
 });
 
@@ -526,8 +522,7 @@ describe('network and SSH assistant', () => {
   it('maintenance needs two steps and its final action is unavailable in the v1 API', async () => {
     const user = userEvent.setup();
     noApp();
-    await user.click(screen.getByRole('button', { name: 'Maintenance' }));
-    const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    const drawer = await openDrawer(user);
     for (const [label, confirm] of [
       ['Redémarrer le robot', 'Confirmer le redémarrage'],
       ['Mettre à jour le logiciel', 'Confirmer la mise à jour'],
@@ -540,18 +535,6 @@ describe('network and SSH assistant', () => {
       expect(final).toHaveAccessibleDescription("Non disponible dans l'API v1.");
       await user.click(within(drawer).getAllByRole('button', { name: 'Annuler' })[0]);
     }
-  });
-
-  it('« Maintenance » scrolls the drawer only, never the page', async () => {
-    const user = userEvent.setup();
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    noApp();
-    await user.click(screen.getByRole('button', { name: 'Maintenance' }));
-    expect(screen.getByRole('complementary', { name: 'Assistant réseau & SSH' })).toBeVisible();
-    expect(scrollIntoView).not.toHaveBeenCalled();
-    // Le bandeau et l'arrêt d'urgence restent atteignables.
-    expect(header()).toContainElement(stopButton());
   });
 
   it('closes with its button', async () => {

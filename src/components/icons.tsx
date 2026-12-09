@@ -52,12 +52,6 @@ export const HelpIcon = () => (
     <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" />
   </Svg>
 );
-export const GearIcon = () => (
-  <Svg size={16}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
-  </Svg>
-);
 export const StopDot = () => (
   <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
     <circle cx="12" cy="12" r="9" fill="currentColor" />
