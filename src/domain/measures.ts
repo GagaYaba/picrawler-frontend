@@ -1,8 +1,15 @@
 import { LIMITS } from './limits';
 
-/** Niveau d'une mesure. « Attention » n'existe pas : un seul seuil provisoire par mesure. */
-export type Level = 'normal' | 'alert';
+/** Mesure absente (`null`, `undefined`, non finie) : « — ». Jamais de valeur de remplacement. */
+export const ABSENT = '—';
 
+export function formatMeasure(value: number | null | undefined, unit: string, digits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return ABSENT;
+  return `${value.toFixed(digits).replace('.', ',')} ${unit}`;
+}
+
+/** Niveau d'une mesure : un seul seuil provisoire par mesure, donc pas de niveau « attention ». */
+export type Level = 'normal' | 'alert';
 export const LEVEL_LABEL: Record<Level, string> = { normal: 'Normal', alert: 'Alerte' };
 
 const present = (v: number | null | undefined): v is number =>

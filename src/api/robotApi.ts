@@ -1,14 +1,8 @@
 /**
- * Client de l'API de contrôle v1 (backend). Contrat : `docs/web-services/openapi.yaml` de
- * picrawler-backend. Aucune donnée n'est conservée ici, le jeton reste en mémoire.
- *
- * Les erreurs sont lues en `application/problem+json` (RFC 9457) et classées d'après le champ
- * `type` (`urn:peewee:problem:<slug>`), jamais d'après `detail`. Aucune requête n'est rejouée
- * automatiquement : `POST /v1/movements` n'est pas idempotent, un second essai ferait marcher
- * le robot deux fois.
+ * Client de l'API de contrôle v1 (contrat : `docs/web-services/openapi.yaml` de picrawler-backend).
+ * Erreurs en `application/problem+json`, classées d'après `type`, jamais `detail`. Aucune requête
+ * n'est rejouée : `POST /v1/movements` n'est pas idempotent. Le jeton reste en mémoire.
  */
-import { LIMITS } from '../domain/limits';
-
 export type Posture = 'sitting' | 'standing' | 'moving';
 export type TargetPosture = 'sitting' | 'standing';
 
@@ -62,11 +56,14 @@ const SLUG_KIND: Record<string, ApiErrorKind> = {
   'validation-failed': 'invalid',
 };
 
+/** Plage de vitesse du contrat v1. */
+export const SPEED = { min: 20, max: 70 };
+
 /** Messages affichés à l'opératrice. Fixes : le `detail` du serveur n'est jamais affiché. */
 export const ERROR_MESSAGES: Record<ApiErrorKind, string> = {
   auth: 'Jeton absent ou refusé. Se reconnecter avec un jeton valide.',
   estop: "Arrêt d'urgence enclenché. Le réarmer avant de commander le robot.",
-  safety: `Vitesse hors plage. Choisir une valeur de ${LIMITS.speedMin} à ${LIMITS.speedMax}.`,
+  safety: `Vitesse hors plage. Choisir une valeur de ${SPEED.min} à ${SPEED.max}.`,
   invalid: 'Valeurs invalides. Vérifier le nombre de pas et la vitesse.',
   server: 'Erreur du robot. Réessayer dans un instant.',
   network: 'Robot injoignable.',

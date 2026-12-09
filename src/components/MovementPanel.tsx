@@ -1,9 +1,7 @@
-import { LIMITS } from '../domain/limits';
+import { SPEED } from '../api/robotApi';
+import type { Pose } from '../hooks/useDrive';
 import type { Move } from '../domain/preview';
-import { FloatingCard } from './FloatingCard';
-
-export type { Move };
-export type Pose = 'sit' | 'stand';
+import { Card } from './Card';
 
 type Props = {
   disabled: boolean;
@@ -49,7 +47,7 @@ export function MovementPanel(p: Props) {
     </button>
   );
   return (
-    <FloatingCard id="move" title="Commandes de déplacement" className="p-move">
+    <Card title="Commandes de déplacement" className="p-move">
       {p.disabled && p.gate && (
         <p className="gate" role="status">
           {p.gate}
@@ -87,15 +85,15 @@ export function MovementPanel(p: Props) {
       <div className="speedrow">
         <label htmlFor="speed">Vitesse : {p.speed}</label>
         <span className="range">
-          ({LIMITS.speedMin}-{LIMITS.speedMax})
+          ({SPEED.min}-{SPEED.max})
         </span>
       </div>
       <input
         id="speed"
         type="range"
-        aria-label={`Vitesse, plage ${LIMITS.speedMin} à ${LIMITS.speedMax}`}
-        min={LIMITS.speedMin}
-        max={LIMITS.speedMax}
+        aria-label={`Vitesse, plage ${SPEED.min} à ${SPEED.max}`}
+        min={SPEED.min}
+        max={SPEED.max}
         step={5}
         value={p.speed}
         disabled={p.disabled}
@@ -127,6 +125,6 @@ export function MovementPanel(p: Props) {
           </button>
         </div>
       </div>
-    </FloatingCard>
+    </Card>
   );
 }

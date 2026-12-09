@@ -467,56 +467,11 @@ describe('network and SSH assistant', () => {
     await fill(user, drawer);
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    await user.click(
-      within(drawer).getByRole('button', { name: 'Copier : Connexion SSH classique' }),
-    );
+    await user.click(within(drawer).getByRole('button', { name: 'Copier : Connexion SSH' }));
     expect(writeText).toHaveBeenCalledWith('ssh pi@robot.local');
     expect(
-      await within(drawer).findByRole('button', { name: /Copier : Connexion SSH classique/ }),
+      await within(drawer).findByRole('button', { name: /Copier : Connexion SSH/ }),
     ).toHaveTextContent('Copié');
-  });
-
-  it('adapts a command to the terminal and to the SSH target', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    await fill(user, drawer);
-    await user.type(within(drawer).getByLabelText('Adresse IP'), '192.168.1.42');
-    await user.click(within(drawer).getByRole('button', { name: 'Adresse IP' }));
-    expect(within(drawer).getAllByText('ssh pi@192.168.1.42').length).toBeGreaterThan(0);
-    await user.click(within(drawer).getByRole('tab', { name: 'Diagnostic' }));
-    await user.click(within(drawer).getByRole('button', { name: 'Bash / Zsh' }));
-    expect(within(drawer).getByText('ping -c 4 robot.local')).toBeInTheDocument();
-    await user.click(within(drawer).getByRole('button', { name: 'CMD' }));
-    expect(within(drawer).getByText('ping -n 4 robot.local')).toBeInTheDocument();
-  });
-
-  it('switches tabs with the arrow keys and tags where each command runs', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    const tabs = within(drawer).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      'Connexion',
-      'Réseau / Wi-Fi',
-      'Diagnostic',
-      'Mes commandes',
-    ]);
-    tabs[0].focus();
-    await user.keyboard('{ArrowRight}');
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-    expect(within(drawer).getAllByText('Robot (SSH)').length).toBeGreaterThan(0);
-  });
-
-  it('searches the whole catalogue', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    await user.type(within(drawer).getByRole('searchbox'), 'nmcli');
-    expect(await within(drawer).findByText(/résultats? pour « nmcli »/)).toBeInTheDocument();
-    await user.clear(within(drawer).getByRole('searchbox'));
-    await user.type(within(drawer).getByRole('searchbox'), 'zzzz');
-    expect(await within(drawer).findByText(/0 résultat pour « zzzz »/)).toBeInTheDocument();
   });
 
   it('manages profiles: new, duplicate, two-step delete', async () => {
@@ -534,21 +489,6 @@ describe('network and SSH assistant', () => {
     expect(sel.options).toHaveLength(3);
     await user.click(within(drawer).getByRole('button', { name: 'Confirmer ?' }));
     expect(sel.options).toHaveLength(2);
-  });
-
-  it('keeps a custom command, filled from the profile', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    await fill(user, drawer);
-    await user.click(within(drawer).getByRole('tab', { name: 'Mes commandes' }));
-    await user.type(within(drawer).getByLabelText('Titre'), 'Journaux');
-    fireEvent.change(within(drawer).getByLabelText('Commande'), {
-      target: { value: 'ssh {{user}}@{{host}} uptime' },
-    });
-    await user.click(within(drawer).getByRole('button', { name: 'Ajouter' }));
-    expect(within(drawer).getByText('ssh pi@robot.local uptime')).toBeInTheDocument();
-    expect(localStorage.getItem('piwee.help')).toContain('Journaux');
   });
 
   it('« Tester la connexion » is closed without a session', async () => {
@@ -694,7 +634,7 @@ describe('maintenance', () => {
     for (const name of ['Redémarrer le robot', 'Mettre à jour le logiciel']) {
       const b = within(drawer).getByRole('button', { name });
       expect(b).toBeDisabled();
-      expect(b).toHaveAccessibleDescription("Non disponible dans l'API v1.");
+      expect(b).toHaveAccessibleDescription("Non disponible : pas encore de route dans l'API v1.");
     }
   });
 });

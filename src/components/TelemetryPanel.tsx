@@ -1,8 +1,14 @@
 import type { Posture, Telemetry } from '../api/robotApi';
-import { ABSENT, formatMeasure } from '../domain/format';
-import { batteryLevel, LEVEL_LABEL, temperatureLevel, type Level } from '../domain/levels';
+import {
+  ABSENT,
+  batteryLevel,
+  formatMeasure,
+  LEVEL_LABEL,
+  temperatureLevel,
+  type Level,
+} from '../domain/measures';
 import { LIMITS } from '../domain/limits';
-import { FloatingCard } from './FloatingCard';
+import { Card } from './Card';
 import { BatteryIcon, RobotIcon, ThermometerIcon } from './icons';
 
 const Gauge = ({ level }: { level: Level | null }) =>
@@ -37,7 +43,7 @@ export function TelemetryPanel({ telemetry }: Props) {
   const battery = telemetry?.batteryVoltage ?? null;
   const cpu = telemetry?.cpuTemperatureCelsius ?? null;
   return (
-    <FloatingCard id="tele" title="Télémétrie" className="p-tele">
+    <Card title="Télémétrie" className="p-tele">
       <ul className="metrics">
         <li>
           <BatteryIcon />
@@ -62,6 +68,6 @@ export function TelemetryPanel({ telemetry }: Props) {
           </div>
         </li>
       </ul>
-    </FloatingCard>
+    </Card>
   );
 }

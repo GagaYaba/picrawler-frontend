@@ -1,63 +1,79 @@
-import { describe, expect, it } from 'vitest';
-import { blankConnection } from './connection';
-import { buildCtx, CATALOG, customItem, search, TABS } from './commands';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { buildCtx, SECTIONS } from './commands';
+import {
+  blankProfile,
+  cameraUrl,
+  defaultSettings,
+  isIp,
+  loadSettings,
+  saveSettings,
+} from './connection';
 
-const p = { ...blankConnection(), user: 'pi', host: 'robot', ip: '192.168.1.42', ssid: 'Maison' };
-const ctx = (over = {}) => buildCtx({ ...p, ...over }, 'host');
-const all = TABS.flatMap(([k]) => CATALOG[k].flatMap((s) => s.entries)).filter((e) => 'gen' in e);
-const find = (id: string) => all.find((e) => 'id' in e && e.id === id)!;
-const gen = (id: string, os: 'ps' | 'cmd' | 'sh' = 'ps', c = ctx()) =>
-  'gen' in find(id) ? (find(id) as { gen: (c: unknown, o: string) => string }).gen(c, os) : '';
+beforeEach(() => localStorage.clear());
+
+const profile = {
+  ...blankProfile(),
+  user: 'pi',
+  host: 'robot',
+  ip: '192.168.1.42',
+  ssid: 'Maison',
+};
+const all = SECTIONS.flatMap((s) => s.commands);
+const gen = (
+  id: string,
+  over = {},
+  os: 'ps' | 'cmd' | 'sh' = 'ps',
+  target: 'host' | 'ip' = 'host',
+) => all.find((c) => c.id === id)!.gen(buildCtx({ ...profile, ...over }, target), os);
 
 describe('commands', () => {
   it('has unique ids', () => {
-    const ids = all.map((e) => ('id' in e ? e.id : ''));
-    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(all.map((c) => c.id)).size).toBe(all.length);
   });
-  it('builds the SSH commands from the profile', () => {
+  it('builds the SSH commands from the profile and the chosen target', () => {
     expect(gen('ssh')).toBe('ssh pi@robot');
-    expect(gen('ssh-local')).toBe('ssh pi@robot.local');
-    expect(gen('ssh-ip')).toBe('ssh pi@192.168.1.42');
-    expect(gen('ssh', 'ps', buildCtx(p, 'ip'))).toBe('ssh pi@192.168.1.42');
+    expect(gen('ssh', {}, 'ps', 'ip')).toBe('ssh pi@192.168.1.42');
+    expect(gen('ssh', { sshPort: '2222' })).toBe('ssh -p 2222 pi@robot');
   });
-  it('keeps the documented camera tunnel', () => {
+  it('keeps the camera tunnel documented in the README', () => {
     expect(gen('tunnel')).toBe('ssh -N -L 9001:127.0.0.1:9000 pi@robot');
   });
-  it('adds the SSH port only when it is not 22', () => {
-    expect(gen('ssh', 'ps', ctx({ sshPort: '2222' }))).toBe('ssh pi@robot -p 2222');
-    expect(gen('scp-up', 'sh', ctx({ sshPort: '2222' }))).toContain('scp -P 2222');
-  });
   it('leaves fields to fill when a value is empty or unsafe', () => {
-    const empty = buildCtx(blankConnection(), 'host');
-    expect(gen('ssh', 'ps', empty)).toBe('ssh <utilisateur>@<hostname>');
-    expect(gen('ssh', 'ps', ctx({ host: 'x; reboot' }))).toBe('ssh pi@<hostname>');
-    expect(gen('wifi', 'ps', empty)).toBe(
-      'sudo nmcli dev wifi connect "<ssid>" password "<mot_de_passe>"',
-    );
+    expect(gen('ssh', { user: '', host: '' })).toBe('ssh <utilisateur>@<hostname>');
+    expect(gen('ssh', { host: 'x; reboot' })).toBe('ssh pi@<hostname>');
+    expect(gen('wifi', { ssid: '' })).toBe('sudo nmcli connection up "<ssid>"');
   });
-  it('never puts a password in a command, and quotes a risky network name', () => {
-    expect(gen('wifi')).toBe('sudo nmcli dev wifi connect "Maison" password "<mot_de_passe>"');
-    expect(gen('wifi', 'ps', ctx({ ssid: 'a"b$c' }))).toContain("'a\"b$c'");
+  it('quotes a risky network name', () => {
+    expect(gen('wifi', { ssid: 'a"b' })).toBe(`sudo nmcli connection up 'a"b'`);
   });
   it('adapts to the terminal', () => {
-    expect(gen('arp-169', 'sh')).toBe('arp -a | grep 169.254');
-    expect(gen('arp-169', 'cmd')).toBe('arp -a | findstr 169.254');
-    expect(gen('copy-id', 'sh')).toBe('ssh-copy-id pi@robot');
-    expect(gen('copy-id', 'ps')).toContain('Get-Content');
+    expect(gen('ping', {}, 'sh')).toBe('ping -c 4 robot');
+    expect(gen('ping', {}, 'cmd')).toBe('ping -n 4 robot');
   });
-  it('replaces profile variables in a custom command', () => {
-    const item = customItem({
-      id: 'c',
-      title: 'Logs',
-      where: 'robot',
-      cmd: 'ssh {{user}}@{{host}} {{x}}',
-    });
-    expect(item.gen(ctx(), 'ps')).toBe('ssh pi@robot {{x}}');
+});
+
+describe('connection settings', () => {
+  it('starts empty: nothing is invented', () => {
+    const p = defaultSettings().profiles[0];
+    expect([p.user, p.host, p.ip, p.ssid, p.service]).toEqual(['', '', '', '', '']);
   });
-  it('searches titles, descriptions and generated commands', () => {
-    expect(search('tunnel', ctx(), 'ps', []).length).toBeGreaterThan(0);
-    expect(search('192.168.1.42 ssh', ctx(), 'ps', []).map((i) => i.id)).toContain('ssh-ip');
-    expect(search('zzzz', ctx(), 'ps', [])).toEqual([]);
-    expect(search('   ', ctx(), 'ps', [])).toEqual([]);
+  it('points the feed at the local end of the tunnel, never at the Pi', () => {
+    expect(cameraUrl(blankProfile())).toBe('http://127.0.0.1:9001/mjpg');
+    expect(cameraUrl({ ...blankProfile(), tunnelPort: 'x' })).toBeNull();
+  });
+  it('validates an IPv4 address', () => {
+    expect(isIp('192.168.1.42')).toBe(true);
+    expect(isIp('192.168.1.256')).toBe(false);
+  });
+  it('stores profiles, never a password or a token', () => {
+    const s = defaultSettings();
+    s.profiles[0] = { ...s.profiles[0], user: 'pi', host: 'robot.local' };
+    saveSettings(s);
+    expect(localStorage.getItem('piwee.help')).not.toMatch(/pass|token|jeton/i);
+    expect(loadSettings()).toEqual(s);
+  });
+  it('falls back to the defaults on unreadable storage', () => {
+    localStorage.setItem('piwee.help', '{oops');
+    expect(loadSettings().profiles).toHaveLength(1);
   });
 });

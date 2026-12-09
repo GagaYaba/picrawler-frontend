@@ -440,38 +440,8 @@ header.top {
   border-radius: 12px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
-.card {
-  position: relative;
-  will-change: transform;
-  /* Les déplacements au clavier et le « replacer » glissent ; le glissé à la souris, non. */
-  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
-}
-.card.dragging {
-  transition: none;
-  z-index: 5;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
-  user-select: none;
-}
-.card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-.card-tools {
-  display: flex;
-  flex: none;
-}
-.dragtool {
-  cursor: grab;
-  touch-action: none;
-}
-.dragtool:active {
-  cursor: grabbing;
-}
 .card-h {
-  margin: 0;
+  margin: 0 0 6px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -855,10 +825,6 @@ input:not([type='checkbox']):not([type='range']) {
 .cmd {
   margin-top: 8px;
 }
-.cmd .lbl {
-  font-size: 12px;
-  color: var(--pierre-f);
-}
 .cmd-box {
   display: flex;
   align-items: stretch;
@@ -915,9 +881,6 @@ input:not([type='checkbox']):not([type='range']) {
 }
 .fields input,
 .drawer input[type='search'],
-.customform input,
-.customform select,
-.customform textarea,
 #prof-sel {
   display: block;
   width: 100%;
@@ -931,24 +894,6 @@ input:not([type='checkbox']):not([type='range']) {
 .opts {
   align-items: flex-end;
   gap: 10px 16px;
-}
-.segwrap .lbl {
-  display: block;
-  font-size: 12px;
-  color: var(--pierre-f);
-}
-.segwrap .seg {
-  margin-left: 0;
-}
-.segwrap .seg button[aria-pressed='true'] {
-  background: var(--encre);
-  color: var(--blanc);
-}
-.tabs2 {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 8px 0;
 }
 .tab {
   min-height: 32px;
@@ -1010,8 +955,7 @@ input:not([type='checkbox']):not([type='range']) {
   font-size: 12px;
   color: var(--pierre-f);
 }
-.cmdcard small,
-.customform small {
+.cmdcard small {
   display: block;
   margin-top: 4px;
   font-size: 12px;
@@ -1020,11 +964,6 @@ input:not([type='checkbox']):not([type='range']) {
 .cmdcard .todo {
   color: var(--encre);
   font-weight: 600;
-}
-.customform {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 10px;
 }
 .keylist {
   margin: 6px 0 0;
@@ -1099,10 +1038,6 @@ kbd {
   }
   .col .card {
     width: 100%;
-    transform: none !important;
-  }
-  .dragtool {
-    display: none;
   }
   .toasts {
     position: static;

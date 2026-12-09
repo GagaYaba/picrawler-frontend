@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FloatingCard } from './FloatingCard';
+import { Card } from './Card';
 import { CameraIcon } from './icons';
 
 export const CAMERA_TIMEOUT_MS = 10_000;
@@ -38,7 +38,7 @@ export function CameraPanel({ url, large = false }: Props) {
   const running = state === 'connecting' || state === 'active';
   const [title, hint] = TEXT[state];
   return (
-    <FloatingCard id="cam" title="Flux caméra" className={`p-cam${large ? ' large' : ''}`}>
+    <Card title="Flux caméra" className={`p-cam${large ? ' large' : ''}`}>
       <div className={`feed ${state}`}>
         {running && url && (
           <img
@@ -69,6 +69,6 @@ export function CameraPanel({ url, large = false }: Props) {
             : 'Lancer le flux vidéo'}
       </button>
       {!url && <p className="note">Port du tunnel invalide : corriger dans « Aide ».</p>}
-    </FloatingCard>
+    </Card>
   );
 }

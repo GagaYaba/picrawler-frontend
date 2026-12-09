@@ -1,7 +1,6 @@
 /**
- * Profils de connexion saisis par l'utilisatrice (lieu ou robot) : utilisateur, hôte, IP, ports,
- * SSID. Aucun secret : ni mot de passe (Wi-Fi ou SSH) ni jeton, donc conservés dans le navigateur.
- * Le jeton de l'API reste en mémoire.
+ * Profils de connexion saisis par l'utilisatrice (lieu ou robot). Aucun secret : ni mot de passe
+ * (Wi-Fi ou SSH) ni jeton, donc conservés dans le navigateur. Le jeton de l'API reste en mémoire.
  */
 export type Connection = {
   id: string;
@@ -9,42 +8,26 @@ export type Connection = {
   user: string;
   host: string;
   ip: string;
-  /** Port SSH du robot. */
   sshPort: string;
   /** Nom du réseau Wi-Fi (jamais son mot de passe). */
   ssid: string;
-  /** Port local du tunnel de la caméra. */
+  /** Port local du tunnel de la caméra, et port du flux sur la Pi. */
   tunnelPort: string;
-  /** Port du flux de la caméra sur la Pi. */
   cameraPort: string;
-  /** Port de l'API du backend. */
-  apiPort: string;
   /** Service systemd du robot. */
   service: string;
 };
 
 export type Os = 'ps' | 'cmd' | 'sh';
 export type Target = 'host' | 'ip';
+export type Settings = { profiles: Connection[]; active: string; os: Os; target: Target };
 
-/** Commande saisie par l'utilisatrice : `{{user}}`, `{{host}}`… sont remplacés par le profil. */
-export type CustomCommand = {
-  id: string;
-  title: string;
-  where: 'pc' | 'robot';
-  cmd: string;
-};
-
-export type Settings = {
-  profiles: Connection[];
-  active: string;
-  os: Os;
-  target: Target;
-  custom: CustomCommand[];
-};
+const KEY = 'piwee.help';
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-export const blankConnection = (name = 'Nouveau profil'): Connection => ({
+/** Profil vide : tout est à saisir, rien n'est inventé. */
+export const blankProfile = (name = 'Nouveau profil'): Connection => ({
   id: newId(),
   name,
   user: '',
@@ -54,15 +37,8 @@ export const blankConnection = (name = 'Nouveau profil'): Connection => ({
   ssid: '',
   tunnelPort: '9001',
   cameraPort: '9000',
-  apiPort: '8000',
   service: '',
 });
-
-/** Valeur de départ, sans donnée inventée : tout est à saisir. */
-export const DEFAULT_CONNECTION: Connection = { ...blankConnection('Profil'), id: 'default' };
-
-const KEY = 'piwee.help';
-const OLD_KEY = 'piwee.connection';
 
 /** Seuls des caractères sûrs pour un copier-coller dans un terminal. */
 export const isName = (v: string) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(v);
@@ -70,30 +46,23 @@ export const isPort = (v: string) => /^\d{1,5}$/.test(v) && Number(v) >= 1 && Nu
 export const isIp = (v: string) =>
   /^\d{1,3}(\.\d{1,3}){3}$/.test(v) && v.split('.').every((n) => Number(n) <= 255);
 
+export function defaultSettings(): Settings {
+  const p = blankProfile('Maison');
+  return { profiles: [p], active: p.id, os: 'ps', target: 'host' };
+}
+
+export const activeProfile = (s: Settings): Connection =>
+  s.profiles.find((p) => p.id === s.active) ?? s.profiles[0];
+
 const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
 
 function readProfile(raw: unknown): Connection | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  const b = blankConnection();
-  return {
-    id: str(r.id, b.id),
-    name: str(r.name, 'Profil'),
-    user: str(r.user, ''),
-    host: str(r.host, ''),
-    ip: str(r.ip, ''),
-    sshPort: str(r.sshPort, b.sshPort),
-    ssid: str(r.ssid, ''),
-    tunnelPort: str(r.tunnelPort, b.tunnelPort),
-    cameraPort: str(r.cameraPort, b.cameraPort),
-    apiPort: str(r.apiPort, b.apiPort),
-    service: str(r.service, ''),
-  };
-}
-
-export function defaultSettings(): Settings {
-  const p = blankConnection('Maison');
-  return { profiles: [p], active: p.id, os: 'ps', target: 'host', custom: [] };
+  const blank = blankProfile();
+  const read = {} as Connection;
+  for (const k of Object.keys(blank) as (keyof Connection)[]) read[k] = str(r[k], blank[k]);
+  return read;
 }
 
 export function loadSettings(): Settings {
@@ -103,34 +72,12 @@ export function loadSettings(): Settings {
       ? raw.profiles.map(readProfile).filter((p): p is Connection => p !== null)
       : [];
     if (raw && profiles.length) {
-      const custom = Array.isArray(raw.custom)
-        ? raw.custom
-            .filter(
-              (c): c is Record<string, unknown> =>
-                !!c && typeof c === 'object' && typeof (c as { cmd?: unknown }).cmd === 'string',
-            )
-            .map((c) => ({
-              id: str(c.id, newId()),
-              title: str(c.title, '(sans titre)'),
-              where: c.where === 'pc' ? ('pc' as const) : ('robot' as const),
-              cmd: str(c.cmd, ''),
-            }))
-        : [];
-      const active = profiles.some((p) => p.id === raw.active)
-        ? (raw.active as string)
-        : profiles[0].id;
       return {
         profiles,
-        active,
+        active: profiles.some((p) => p.id === raw.active) ? (raw.active as string) : profiles[0].id,
         os: raw.os === 'cmd' || raw.os === 'sh' ? raw.os : 'ps',
         target: raw.target === 'ip' ? 'ip' : 'host',
-        custom,
       };
-    }
-    // Ancien réglage unique : repris comme premier profil.
-    const old = readProfile(JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null'));
-    if (old) {
-      return { ...defaultSettings(), profiles: [{ ...old, name: 'Maison' }], active: old.id };
     }
   } catch {
     /* stockage illisible : valeurs de départ */
