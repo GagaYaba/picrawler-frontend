@@ -2,7 +2,21 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { App } from './App';
+import { ModelPanel } from './components/ModelPanel';
+import { ORIGIN } from './domain/preview';
 import { ApiError, type RobotApi, type Telemetry } from './api/robotApi';
+
+const scene = vi.hoisted(() => ({
+  created: vi.fn(),
+  dispose: vi.fn(),
+  setState: vi.fn(),
+}));
+vi.mock('./scene/robotScene', () => ({
+  createRobotScene: async () => {
+    scene.created();
+    return { setState: scene.setState, dispose: scene.dispose, rotate: vi.fn() };
+  },
+}));
 
 const TELE: Telemetry = {
   posture: 'sitting',
@@ -47,7 +61,12 @@ const noApp = () => {
 const header = () => screen.getByRole('banner');
 const stopButton = () => screen.getByRole('button', { name: /Arrêt (d'urgence|enclenché)/ });
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  scene.created.mockClear();
+  scene.dispose.mockClear();
+  scene.setState.mockClear();
+});
 
 describe('shell', () => {
   it('exposes skip links to the content and to the emergency stop', () => {
@@ -636,5 +655,29 @@ describe('maintenance', () => {
       expect(b).toBeDisabled();
       expect(b).toHaveAccessibleDescription("Non disponible : pas encore de route dans l'API v1.");
     }
+  });
+});
+
+describe('3D scene lifetime', () => {
+  const view = (telemetry: Telemetry) => ({
+    telemetry,
+    lost: false,
+    order: null,
+    placement: ORIGIN,
+    expected: null,
+  });
+
+  it('is created once and not rebuilt when the telemetry changes', async () => {
+    const { rerender, unmount } = render(<ModelPanel {...view(TELE)} />);
+    await waitFor(() => expect(scene.created).toHaveBeenCalledTimes(1));
+    for (let i = 0; i < 3; i++) {
+      rerender(<ModelPanel {...view({ ...TELE, batteryVoltage: 7.5 + i / 10 })} />);
+    }
+    rerender(<ModelPanel {...view({ ...TELE, posture: 'standing' })} />);
+    await waitFor(() => expect(scene.setState).toHaveBeenCalled());
+    expect(scene.created).toHaveBeenCalledTimes(1);
+    expect(scene.dispose).not.toHaveBeenCalled();
+    unmount();
+    expect(scene.dispose).toHaveBeenCalledTimes(1);
   });
 });

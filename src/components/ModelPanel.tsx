@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { sceneSnapshot, viewLabel, type View } from '../domain/preview';
 import { SceneView } from '../scene/SceneView';
 
@@ -11,6 +11,7 @@ const ignoreServos = () => {};
  */
 export function ModelPanel(view: View) {
   const [unavailable, setUnavailable] = useState(false);
+  const onUnavailable = useCallback(() => setUnavailable(true), []);
   const { telemetry, lost, order, placement, expected } = view;
   const snapshot = useMemo(
     () => sceneSnapshot({ telemetry, lost, order, placement, expected }),
@@ -21,11 +22,7 @@ export function ModelPanel(view: View) {
       {unavailable ? (
         <p className="note stage-msg">Modèle 3D indisponible.</p>
       ) : (
-        <SceneView
-          snapshot={snapshot}
-          onUnavailable={() => setUnavailable(true)}
-          onServos={ignoreServos}
-        />
+        <SceneView snapshot={snapshot} onUnavailable={onUnavailable} onServos={ignoreServos} />
       )}
       {lost && (
         <p className="lostbanner" role="alert">
