@@ -423,46 +423,132 @@ describe('network and SSH assistant', () => {
     return screen.getByRole('complementary', { name: 'Aide' });
   };
 
-  it('builds the documented commands from what the user types, with no password field', async () => {
+  const fill = async (
+    user: ReturnType<typeof userEvent.setup>,
+    drawer: HTMLElement,
+    host = 'robot.local',
+  ) => {
+    await user.type(within(drawer).getByLabelText('Hostname'), host);
+    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
+  };
+
+  it('builds the commands from the profile, with no password field', async () => {
     const user = userEvent.setup();
     noApp();
     const drawer = await openDrawer(user);
-    expect(within(drawer).getByText('Saisir l’hôte et l’utilisateur')).toBeInTheDocument();
-    await user.type(within(drawer).getByLabelText('Hôte du robot'), 'robot.local');
-    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
-    expect(within(drawer).getByText('ssh pi@robot.local')).toBeInTheDocument();
+    expect(within(drawer).getByText('ssh <utilisateur>@<hostname>')).toBeInTheDocument();
+    await fill(user, drawer);
+    expect(within(drawer).getAllByText('ssh pi@robot.local').length).toBeGreaterThan(0);
     expect(
       within(drawer).getByText('ssh -N -L 9001:127.0.0.1:9000 pi@robot.local'),
     ).toBeInTheDocument();
-    expect(within(drawer).getByText("Aucun mot de passe n'est enregistré.")).toBeInTheDocument();
+    expect(within(drawer).getByText(/Aucun mot de passe/)).toBeInTheDocument();
     expect(
       [...drawer.querySelectorAll('input[type="password"]')].every((i) => i.id === 'token'),
     ).toBe(true);
-    // Hôte et utilisateur : sans secret, conservés ; rien d'autre.
-    expect(localStorage.getItem('piwee.connection')).toContain('robot.local');
+    // Profil sans secret, conservé dans le navigateur.
+    expect(localStorage.getItem('piwee.help')).toContain('robot.local');
+    expect(localStorage.getItem('piwee.help')).not.toMatch(/pass/i);
   });
 
   it('refuses characters that are unsafe in a terminal', async () => {
     const user = userEvent.setup();
     noApp();
     const drawer = await openDrawer(user);
-    await user.type(within(drawer).getByLabelText('Hôte du robot'), 'a;rm -rf');
-    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
-    expect(within(drawer).getByText('Saisir l’hôte et l’utilisateur')).toBeInTheDocument();
-    expect(within(drawer).getByText('▲ Caractères non admis.')).toBeInTheDocument();
+    await fill(user, drawer, 'a;rm -rf');
+    expect(within(drawer).getByText('ssh pi@<hostname>')).toBeInTheDocument();
+    expect(within(drawer).getAllByText('▲ Valeur non admise.').length).toBeGreaterThan(0);
   });
 
   it('copies a command to the clipboard', async () => {
     const user = userEvent.setup();
     noApp();
     const drawer = await openDrawer(user);
-    await user.type(within(drawer).getByLabelText('Hôte du robot'), 'robot.local');
-    await user.type(within(drawer).getByLabelText('Utilisateur'), 'pi');
+    await fill(user, drawer);
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    await user.click(within(drawer).getByRole('button', { name: 'Copier : Connexion SSH' }));
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Copier : Connexion SSH classique' }),
+    );
     expect(writeText).toHaveBeenCalledWith('ssh pi@robot.local');
-    expect(await within(drawer).findByText('✓ Copié')).toBeInTheDocument();
+    expect(
+      await within(drawer).findByRole('button', { name: /Copier : Connexion SSH classique/ }),
+    ).toHaveTextContent('Copié');
+  });
+
+  it('adapts a command to the terminal and to the SSH target', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    await fill(user, drawer);
+    await user.type(within(drawer).getByLabelText('Adresse IP'), '192.168.1.42');
+    await user.click(within(drawer).getByRole('button', { name: 'Adresse IP' }));
+    expect(within(drawer).getAllByText('ssh pi@192.168.1.42').length).toBeGreaterThan(0);
+    await user.click(within(drawer).getByRole('tab', { name: 'Diagnostic' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Bash / Zsh' }));
+    expect(within(drawer).getByText('ping -c 4 robot.local')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'CMD' }));
+    expect(within(drawer).getByText('ping -n 4 robot.local')).toBeInTheDocument();
+  });
+
+  it('switches tabs with the arrow keys and tags where each command runs', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    const tabs = within(drawer).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Connexion',
+      'Réseau / Wi-Fi',
+      'Diagnostic',
+      'Mes commandes',
+    ]);
+    tabs[0].focus();
+    await user.keyboard('{ArrowRight}');
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(within(drawer).getAllByText('Robot (SSH)').length).toBeGreaterThan(0);
+  });
+
+  it('searches the whole catalogue', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    await user.type(within(drawer).getByRole('searchbox'), 'nmcli');
+    expect(await within(drawer).findByText(/résultats? pour « nmcli »/)).toBeInTheDocument();
+    await user.clear(within(drawer).getByRole('searchbox'));
+    await user.type(within(drawer).getByRole('searchbox'), 'zzzz');
+    expect(await within(drawer).findByText(/0 résultat pour « zzzz »/)).toBeInTheDocument();
+  });
+
+  it('manages profiles: new, duplicate, two-step delete', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    const sel = within(drawer).getByLabelText('Profil actif') as HTMLSelectElement;
+    expect(sel.options).toHaveLength(1);
+    expect(within(drawer).getByRole('button', { name: 'Supprimer' })).toBeDisabled();
+    await user.click(within(drawer).getByRole('button', { name: 'Nouveau' }));
+    expect(sel.options).toHaveLength(2);
+    await user.click(within(drawer).getByRole('button', { name: 'Dupliquer' }));
+    expect(sel.options).toHaveLength(3);
+    await user.click(within(drawer).getByRole('button', { name: 'Supprimer' }));
+    expect(sel.options).toHaveLength(3);
+    await user.click(within(drawer).getByRole('button', { name: 'Confirmer ?' }));
+    expect(sel.options).toHaveLength(2);
+  });
+
+  it('keeps a custom command, filled from the profile', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const drawer = await openDrawer(user);
+    await fill(user, drawer);
+    await user.click(within(drawer).getByRole('tab', { name: 'Mes commandes' }));
+    await user.type(within(drawer).getByLabelText('Titre'), 'Journaux');
+    fireEvent.change(within(drawer).getByLabelText('Commande'), {
+      target: { value: 'ssh {{user}}@{{host}} uptime' },
+    });
+    await user.click(within(drawer).getByRole('button', { name: 'Ajouter' }));
+    expect(within(drawer).getByText('ssh pi@robot.local uptime')).toBeInTheDocument();
+    expect(localStorage.getItem('piwee.help')).toContain('Journaux');
   });
 
   it('« Tester la connexion » is closed without a session', async () => {

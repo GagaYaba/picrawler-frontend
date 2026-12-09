@@ -43,7 +43,7 @@ ssh <utilisateur>@<adresse de la Pi>                          # connexion SSH
 ssh -N -L 9001:127.0.0.1:9000 <utilisateur>@<adresse de la Pi>  # tunnel de la caméra
 ```
 
-L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. Dans l'application, le panneau « Flux caméra » ne charge rien tant que l'utilisatrice n'a pas cliqué sur « Lancer le flux vidéo ». Le tiroir « Aide » compose ces deux commandes à partir de l'hôte, de l'utilisateur et des ports saisis (aucun mot de passe n'est demandé ni enregistré ; hôte, utilisateur et ports sont gardés dans le navigateur, le jeton reste en mémoire).
+L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. Dans l'application, le panneau « Flux caméra » ne charge rien tant que l'utilisatrice n'a pas cliqué sur « Lancer le flux vidéo ». Le tiroir « Aide » reprend le catalogue de RoboCmd (connexion, réseau et Wi-Fi, diagnostic, commandes personnelles, recherche, bouton Copier) : les commandes sont composées d'après le profil actif (utilisateur, hostname, IP, ports, SSID, service) et le terminal choisi, et ne sont jamais exécutées par l'application. Aucun mot de passe (Wi-Fi ou SSH) n'est demandé ni enregistré ; les profils restent dans le navigateur, le jeton reste en mémoire.
 
 ## Pilotage au clavier et aperçu 3D
 

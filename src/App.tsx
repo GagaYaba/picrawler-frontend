@@ -9,7 +9,7 @@ import { MOVE_CARD_ID, MovementPanel, type Move, type Pose } from './components/
 import { ReleaseConfirm } from './components/ReleaseConfirm';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { TokenForm } from './components/TokenForm';
-import { cameraUrl, loadConnection, saveConnection, type Connection } from './domain/connection';
+import { cameraUrl, loadSettings, saveSettings, type Settings } from './domain/connection';
 import { ABSENT } from './domain/format';
 import { advance, ORIGIN, type Placement } from './domain/preview';
 import { AlertIcon, HeartIcon, HelpIcon } from './components/icons';
@@ -49,11 +49,13 @@ export function App({ createApi = createRobotApi }: Props) {
   const [speed, setSpeed] = useState(40);
   const [steps, setSteps] = useState('2');
 
-  const [connection, setConnection] = useState<Connection>(loadConnection);
-  const updateConnection = (c: Connection) => {
-    setConnection(c);
-    saveConnection(c);
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const updateSettings = (next: Settings) => {
+    setSettings(next);
+    saveSettings(next);
   };
+  const connection =
+    settings.profiles.find((x) => x.id === settings.active) ?? settings.profiles[0];
 
   // Liaison : jamais de valeur périmée affichée quand elle est perdue.
   const lost = api !== null && !link;
@@ -254,9 +256,8 @@ export function App({ createApi = createRobotApi }: Props) {
         {drawer && (
           <HelpDrawer
             link={linkKind}
-            apiUrl={API_URL}
-            connection={connection}
-            onConnection={updateConnection}
+            settings={settings}
+            onSettings={updateSettings}
             onTest={testConnection}
             test={test}
             onClose={() => setDrawer(false)}
