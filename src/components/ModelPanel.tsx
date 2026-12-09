@@ -1,33 +1,36 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { sceneSnapshot, viewLabel, type View } from '../domain/preview';
 import { SceneView } from '../scene/SceneView';
-import type { Snapshot } from '../scene/robotState';
-
-/** Pose de repos du modèle : aucune mesure du robot n'est encore reçue. */
-const REST: Snapshot = {
-  posture: 'sitting',
-  motion: null,
-  emergencyStopped: false,
-  xCm: 0,
-  yCm: 0,
-  headingDeg: 0,
-};
 
 const ignoreServos = () => {};
 
-/** Coquille : affiche le modèle 3D seul. Les données du robot viendront de son API. */
-export function ModelPanel() {
+/**
+ * Vue 3D du robot. La posture vient de la télémétrie ; les ordres en cours sont rejoués en
+ * aperçu, et la légende le dit. Liaison perdue, la règle de sécurité du robot l'assoit : la vue
+ * le dit, avec un cadre de focus.
+ */
+export function ModelPanel(view: View) {
   const [unavailable, setUnavailable] = useState(false);
+  const onUnavailable = useCallback(() => setUnavailable(true), []);
+  const { telemetry, lost, order, placement, expected } = view;
+  const snapshot = useMemo(
+    () => sceneSnapshot({ telemetry, lost, order, placement, expected }),
+    [telemetry, lost, order, placement, expected],
+  );
   return (
-    <section className="stage" aria-label="Modèle 3D du PiCrawler">
+    <section className={lost ? 'stage-3d lost' : 'stage-3d'} aria-label="Modèle 3D du PiCrawler">
       {unavailable ? (
         <p className="note stage-msg">Modèle 3D indisponible.</p>
       ) : (
-        <SceneView
-          snapshot={REST}
-          onUnavailable={() => setUnavailable(true)}
-          onServos={ignoreServos}
-        />
+        <SceneView snapshot={snapshot} onUnavailable={onUnavailable} onServos={ignoreServos} />
       )}
+      {lost && (
+        <p className="lostbanner" role="alert">
+          <span aria-hidden="true">▲</span> Liaison perdue : le robot s&apos;est immobilisé assis
+        </p>
+      )}
+      <div className="focusframe" aria-hidden="true" />
+      <p className="viewlabel">{viewLabel(view)}</p>
     </section>
   );
 }

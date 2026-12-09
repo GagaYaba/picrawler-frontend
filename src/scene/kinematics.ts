@@ -22,3 +22,39 @@ export function legIk(r: number, h: number, l1: number, l2: number): [number, nu
 export function footPosition(a: number, b: number, l1: number, l2: number): [number, number] {
   return [l1 * Math.cos(a) + l2 * Math.cos(a + b), l1 * Math.sin(a) + l2 * Math.sin(a + b)];
 }
+
+// Constantes d'animation : elles règlent le rendu, ce ne sont pas des mesures et rien ne les affiche.
+// [À MESURER] vitesse de déplacement du modèle vers sa position cible (unités de scène par seconde).
+export const GAIT_SPEED = 0.35;
+// [À MESURER] vitesse de rotation du modèle vers son cap cible (radians par seconde).
+export const GAIT_TURN_SPEED = 0.8;
+/** Écarts sous lesquels le modèle a rattrapé sa cible (unités de scène, radians). */
+export const SETTLED_DISTANCE = 0.005;
+export const SETTLED_ANGLE = 0.01;
+
+/** Le modèle a-t-il rattrapé sa position et son cap cibles ? */
+export function isSettled(distance: number, angle: number): boolean {
+  return distance < SETTLED_DISTANCE && Math.abs(angle) < SETTLED_ANGLE;
+}
+
+/** Pas de rattrapage à vitesse constante, sans jamais dépasser l'écart restant. */
+export function approachStep(gap: number, dt: number, speed: number): number {
+  return Math.sign(gap) * Math.min(Math.abs(gap), speed * dt);
+}
+
+/**
+ * Cycle de marche : joué tant qu'un ordre de marche ou de rotation est en cours, puis tant que le
+ * modèle n'a pas rattrapé sa cible. Garde le dernier geste pour que le cycle continue sans à-coup
+ * entre deux ordres, et l'oublie quand le modèle s'est arrêté.
+ */
+export function gaitOf<M extends { kind: string }>(
+  motion: M | null,
+  settled: boolean,
+  last: M | null,
+): { gait: M | null; last: M | null } {
+  if (motion && (motion.kind === 'walk' || motion.kind === 'turn')) {
+    return { gait: motion, last: motion };
+  }
+  if (motion || settled) return { gait: null, last: null };
+  return { gait: last, last };
+}

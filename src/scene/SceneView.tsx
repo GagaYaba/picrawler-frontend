@@ -13,6 +13,11 @@ export function SceneView({ snapshot, onUnavailable, onServos }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [scene, setScene] = useState<RobotScene | null>(null);
   const [loading, setLoading] = useState(true);
+  // Callbacks lus à la demande : la scène n'est créée qu'une fois, jamais à cause d'eux.
+  const callbacks = useRef({ onUnavailable, onServos });
+  useEffect(() => {
+    callbacks.current = { onUnavailable, onServos };
+  });
 
   useEffect(() => {
     let disposed = false;
@@ -24,7 +29,7 @@ export function SceneView({ snapshot, onUnavailable, onServos }: Props) {
           canvas.current!,
           import.meta.env.VITE_MODEL_URL ?? `${import.meta.env.BASE_URL}models/picrawler_rig.glb`,
           reduced,
-          onServos,
+          (angles) => callbacks.current.onServos(angles),
         ),
       )
       .then((s) => {
@@ -34,14 +39,14 @@ export function SceneView({ snapshot, onUnavailable, onServos }: Props) {
       })
       .catch((e) => {
         console.warn('Modèle 3D indisponible', e);
-        if (!disposed) onUnavailable();
+        if (!disposed) callbacks.current.onUnavailable();
       })
       .finally(() => !disposed && setLoading(false));
     return () => {
       disposed = true;
       created?.dispose();
     };
-  }, [onUnavailable, onServos]);
+  }, []);
 
   useEffect(() => scene?.setState(snapshot), [scene, snapshot]);
 

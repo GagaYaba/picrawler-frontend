@@ -1,17 +1,23 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Snapshot } from './robotState';
-import { legIk, toWorld } from './kinematics';
+import {
+  GAIT_SPEED,
+  GAIT_TURN_SPEED,
+  approachStep,
+  gaitOf,
+  isSettled,
+  legIk,
+  toWorld,
+} from './kinematics';
 import { PORTS, statusLabel, type ServoAngle } from './status';
 
 export type { ServoAngle } from './status';
 
 /** Couleurs de la charte (section 07, scène 3D). */
 const C = {
-  grid: [0xd5d2c8, 0xf3efe5],
-  gridOp: 0.9,
   ring: 0x20477d,
-  pts: 0xd5d2c8,
+  grid: 0xc4c4c4,
   tickMin: 0x14130f,
   tickMaj: 0xe1a720,
   wire: 0x14130f,
@@ -76,6 +82,28 @@ const SCALE = 0.0085;
 const POSES = { sitting: { h: 0.16, r: 0.68 }, standing: { h: 0.42, r: 0.86 } };
 const GROUND_OFFSET = 0.08;
 
+/** Aligne le rendu et le rapport d'aspect de la caméra sur la taille affichée du canvas. */
+export function fitToCanvas(
+  canvas: HTMLCanvasElement,
+  renderer: { setSize: (w: number, h: number, updateStyle?: boolean) => void },
+  camera: THREE.PerspectiveCamera,
+) {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+/** Appelle `onResize` à chaque changement de taille du canvas ; renvoie la fonction qui l'arrête. */
+export function observeSize(canvas: HTMLCanvasElement, onResize: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(onResize);
+  observer.observe(canvas);
+  return () => observer.disconnect();
+}
+
 /**
  * Monte la scène 3D dans le canevas. `modelUrl` est un fichier glTF binaire dont les noeuds
  * `leg<k>_hip|fem|tib|yaw` portent les mesures du rig. Renvoie une promesse qui échoue si le
@@ -124,10 +152,6 @@ export async function createRobotScene(
   rim.position.set(-4, 2, -3);
   scene.add(rim);
 
-  const grid = new THREE.GridHelper(12, 24, C.grid[0], C.grid[1]);
-  (grid.material as THREE.Material).transparent = true;
-  (grid.material as THREE.Material).opacity = C.gridOp;
-  scene.add(grid);
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(1.75, 1.765, 128),
     new THREE.MeshBasicMaterial({ color: C.ring, side: THREE.DoubleSide }),
@@ -135,12 +159,13 @@ export async function createRobotScene(
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.002;
   scene.add(ring);
-  const pts: number[] = [];
-  for (let i = -12; i <= 12; i++)
-    for (let j = -12; j <= 12; j++) pts.push(i * 0.25, 0.001, j * 0.25);
-  const pg = new THREE.BufferGeometry();
-  pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  scene.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: C.pts, size: 0.018 })));
+  // Grille de sol fixe : elle ne suit ni le robot ni la caméra, et montre qu'il avance.
+  const floor = new THREE.GridHelper(16, 32, C.grid, C.grid);
+  const floorMat = floor.material as THREE.LineBasicMaterial;
+  floorMat.transparent = true;
+  floorMat.opacity = 0.6;
+  floor.position.y = 0.001;
+  scene.add(floor);
   // Graduations du cadran : une toutes les 10°, majeures tous les 90°, qui tournent lentement.
   const ticks = new THREE.Group();
   for (let k = 0; k < 36; k++) {
@@ -341,6 +366,11 @@ export async function createRobotScene(
   let h = POSES.sitting.h;
   let r = POSES.sitting.r;
   let phase = 0;
+  /** Dernier geste de marche ou de rotation, gardé le temps que le modèle rattrape sa cible. */
+  let lastGait: Snapshot['motion'] = null;
+  let lastShown: Snapshot['motion'] = null;
+  /** Part du cycle de marche jouée : 0 pose debout, 1 marche pleine. */
+  let gaitAmount = 0;
   let wavePhase = 0;
   let frame = 0;
   const clock = { last: performance.now() };
@@ -354,15 +384,23 @@ export async function createRobotScene(
     h += (goal.h - h) * k;
     r += (goal.r - r) * k;
     const w = toWorld(target.xCm, target.yCm, target.headingDeg);
-    const f = reducedMotion ? 1 : Math.min(1, dt * 6);
-    robot.position.x += (w.x - robot.position.x) * f;
-    robot.position.z += (w.z - robot.position.z) * f;
+    const dx = w.x - robot.position.x;
+    const dz = w.z - robot.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (reducedMotion) {
+      robot.position.x = w.x;
+      robot.position.z = w.z;
+    } else if (dist > 0) {
+      const k2 = approachStep(dist, dt, GAIT_SPEED) / dist;
+      robot.position.x += dx * k2;
+      robot.position.z += dz * k2;
+    }
     // Chemin angulaire le plus court pour éviter un tour complet au passage de 360° à 0°.
     const dRot = Math.atan2(
       Math.sin(w.rotY - robot.rotation.y),
       Math.cos(w.rotY - robot.rotation.y),
     );
-    robot.rotation.y += dRot * f;
+    robot.rotation.y += reducedMotion ? dRot : approachStep(dRot, dt, GAIT_TURN_SPEED);
     // L'anneau et ses graduations entourent le robot et le suivent ; la grille reste fixe.
     ring.position.x = ticks.position.x = robot.position.x;
     ring.position.z = ticks.position.z = robot.position.z;
@@ -371,15 +409,23 @@ export async function createRobotScene(
     const waving = !!m && m.kind === 'wave' && !reducedMotion;
     if (waving) wavePhase += dt;
     else wavePhase = 0;
-    const walking = !reducedMotion && !!m && (m.kind === 'walk' || m.kind === 'turn');
-    if (walking) phase += dt * 8;
+    // Le cycle continue après l'ordre, jusqu'à ce que le modèle ait rattrapé sa cible.
+    const settled = isSettled(Math.hypot(w.x - robot.position.x, w.z - robot.position.z), dRot);
+    const next = gaitOf(m, settled, lastGait);
+    lastGait = next.last;
+    const g = reducedMotion ? null : next.gait;
+    // La phase n'est jamais remise à zéro : le cycle repart là où il s'était arrêté.
+    if (g) phase += dt * 8;
+    gaitAmount += ((g ? 1 : 0) - gaitAmount) * Math.min(1, dt * 8);
     legs.forEach((leg) => {
-      const s = walking ? Math.sin(phase + leg.phaseOffset) : 0;
-      const lift = walking ? Math.max(0, Math.cos(phase + leg.phaseOffset)) * 0.12 : 0;
+      const s = Math.sin(phase + leg.phaseOffset) * gaitAmount;
+      const lift = Math.max(0, Math.cos(phase + leg.phaseOffset)) * 0.12 * gaitAmount;
       let yaw = 0;
-      if (walking && m) {
+      const shown = g ?? lastShown;
+      if (shown) {
         // Pied levé : il avance dans le sens de la marche ou de la rotation.
-        yaw = m.kind === 'walk' ? s * 0.28 * m.sign * Math.sign(leg.uz) : s * 0.28 * m.sign;
+        yaw =
+          shown.kind === 'walk' ? s * 0.28 * shown.sign * Math.sign(leg.uz) : s * 0.28 * shown.sign;
       }
       let rr = r - leg.cx;
       let hh = -(h + GROUND_OFFSET) + lift;
@@ -397,6 +443,7 @@ export async function createRobotScene(
       leg.fem.rotation.z = a - leg.a0;
       leg.tib.rotation.z = b - leg.b0;
     });
+    if (g) lastShown = g;
     body.position.y = h - 0.04;
   };
 
@@ -480,14 +527,7 @@ export async function createRobotScene(
   };
 
   let raf = 0;
-  const resize = () => {
-    const w = canvas.clientWidth;
-    const hh = canvas.clientHeight;
-    if (!w || !hh) return;
-    renderer.setSize(w, hh, false);
-    camera.aspect = w / hh;
-    camera.updateProjectionMatrix();
-  };
+  const resize = () => fitToCanvas(canvas, renderer, camera);
   const loop = (t: number) => {
     const dt = Math.min(0.05, (t - clock.last) / 1000);
     clock.last = t;
@@ -530,7 +570,7 @@ export async function createRobotScene(
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  window.addEventListener('resize', resize);
+  const stopObserving = observeSize(canvas, resize);
 
   resize();
   placeCamera();
@@ -571,7 +611,7 @@ export async function createRobotScene(
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', up);
-      window.removeEventListener('resize', resize);
+      stopObserving();
       overlay.remove();
       renderer.dispose();
     },

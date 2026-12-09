@@ -13,7 +13,7 @@ npm run build
 Règles :
 
 - Aucune valeur simulée : une mesure absente s'affiche « — ».
-- Logo, charte (`styles/tokens.css`) et modèle 3D sont conservés ; ne pas les redessiner.
+- Logo et modèle 3D sont conservés ; ne pas les redessiner.
 - RGAA 4.1.2 niveau AA ; aucun raccourci à caractère seul ; Échap enclenche l'arrêt d'urgence et ne le réarme jamais ; arrêt d'urgence atteignable partout.
 - Actions de réparation (redémarrage, mise à jour) : confirmation explicite.
 - Aucune ressource tierce chargée sans action de l'utilisatrice ; jeton en mémoire seulement.
