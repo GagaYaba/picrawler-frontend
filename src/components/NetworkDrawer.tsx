@@ -143,7 +143,7 @@ export function NetworkDrawer(p: Props) {
   }, [p.section]);
 
   return (
-    <aside ref={panel} className="drawer" aria-labelledby="drawer-h">
+    <aside id="drawer" ref={panel} className="drawer" aria-labelledby="drawer-h">
       <div className="drawer-top">
         <h2 id="drawer-h" className="card-h">
           Assistant réseau &amp; SSH

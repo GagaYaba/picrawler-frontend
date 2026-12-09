@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ApiError, createRobotApi } from './api/robotApi';
 import { Brand } from './components/Brand';
 import { CameraPanel } from './components/CameraPanel';
@@ -19,6 +19,7 @@ import { cameraUrl, loadConnection, saveConnection, type Connection } from './do
 import { ABSENT, formatMeasure } from './domain/format';
 import { AlertIcon, GearIcon, HeartIcon, HelpIcon } from './components/icons';
 import { useCommands } from './hooks/useCommands';
+import { useEmergencyStop } from './hooks/useEmergencyStop';
 import { useRobotLink } from './hooks/useRobotLink';
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
@@ -65,41 +66,9 @@ export function App({ createApi = createRobotApi }: Props) {
   const pill =
     LINK_PILL[linkKind === 'ok' && telemetry?.connected === false ? 'inactive' : linkKind];
 
-  // Arrêt d'urgence : verrou local (immédiat, même sans session) ou état relevé sur le robot.
-  const [latched, setLatched] = useState(false);
-  const [stopMessage, setStopMessage] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const estop = latched || shown?.emergencyStopped === true;
-
-  const fail = useCallback((e: unknown) => {
-    setStopMessage(e instanceof ApiError ? e.message : 'Erreur inattendue. Réessayer.');
-  }, []);
-
-  const engage = useCallback(() => {
-    setLatched(true);
-    setStopMessage(null);
-    api?.emergencyStop().catch(fail);
-  }, [api, fail]);
-
-  // Un arrêt enclenché avant l'ouverture de la session est transmis dès qu'elle existe.
-  useEffect(() => {
-    if (api && latched) api.emergencyStop().catch(fail);
-    // Seule une nouvelle session déclenche l'envoi.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
-
-  const release = useCallback(async () => {
-    setStopMessage(null);
-    if (api) {
-      try {
-        await api.resetEmergencyStop();
-      } catch (e) {
-        return fail(e); // le robot reste à l'arrêt : le verrou n'est pas levé
-      }
-    }
-    setLatched(false);
-    setConfirming(false);
-  }, [api, fail]);
+  const stop = useEmergencyStop(api, shown?.emergencyStopped === true);
+  const estop = stop.active;
+  const engage = stop.engage;
 
   const move = (m: Move) => {
     const count = Number(steps);
@@ -156,7 +125,7 @@ export function App({ createApi = createRobotApi }: Props) {
       : lost
         ? 'Liaison perdue : commandes fermées.'
         : undefined;
-  const problem = stopMessage ?? error?.message ?? null;
+  const problem = stop.message ?? error?.message ?? null;
   const connected = api !== null && link && telemetry?.connected === true;
 
   const notice = outcome && !outcome.ok ? outcome.text : problem ? problem : null;
@@ -169,7 +138,7 @@ export function App({ createApi = createRobotApi }: Props) {
       <a className="skip skip2" href="#estop">
         Aller à l&apos;arrêt d&apos;urgence
       </a>
-      <header className="top" role="banner">
+      <header className="top">
         <Brand />
         <span className="vsep" aria-hidden="true" />
         <dl className="status" aria-label="État de la liaison">
@@ -209,26 +178,29 @@ export function App({ createApi = createRobotApi }: Props) {
           <button
             type="button"
             className="btn"
-            aria-expanded={drawer === 'ssh'}
-            onClick={() => setDrawer((d) => (d ? null : 'ssh'))}
+            aria-pressed={drawer === 'ssh'}
+            aria-controls="drawer"
+            onClick={() => setDrawer((d) => (d === 'ssh' ? null : 'ssh'))}
           >
             <HelpIcon /> Aide SSH
           </button>
-          <button type="button" className="btn" onClick={() => setDrawer('maintenance')}>
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={drawer === 'maintenance'}
+            aria-controls="drawer"
+            onClick={() => setDrawer((d) => (d === 'maintenance' ? null : 'maintenance'))}
+          >
             <GearIcon /> Maintenance
           </button>
-          <EmergencyStop
-            active={estop}
-            onEngage={engage}
-            onRequestRelease={() => setConfirming(true)}
-          />
+          <EmergencyStop active={estop} onEngage={engage} onRequestRelease={stop.askRelease} />
         </div>
       </header>
-      {estop && confirming && (
+      {estop && stop.confirming && (
         <ReleaseConfirm
-          error={stopMessage}
-          onConfirm={() => void release()}
-          onCancel={() => setConfirming(false)}
+          error={stop.message}
+          onConfirm={() => void stop.release()}
+          onCancel={stop.cancelRelease}
         />
       )}
       <div className="layout">

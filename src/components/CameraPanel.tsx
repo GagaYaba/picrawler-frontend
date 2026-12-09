@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FloatingCard } from './FloatingCard';
 import { CameraIcon } from './icons';
 
 export const CAMERA_TIMEOUT_MS = 10_000;
@@ -35,10 +36,7 @@ export function CameraPanel({ url }: Props) {
   const running = state === 'connecting' || state === 'active';
   const [title, hint] = TEXT[state];
   return (
-    <section className="card p-cam" aria-labelledby="cam-h">
-      <h2 id="cam-h" className="card-h">
-        Flux caméra SSH
-      </h2>
+    <FloatingCard id="cam" title="Flux caméra SSH" className="p-cam">
       <div className={`feed ${state}`}>
         {running && url && (
           <img
@@ -69,6 +67,6 @@ export function CameraPanel({ url }: Props) {
             : 'Lancer le flux vidéo'}
       </button>
       {!url && <p className="note">Port du tunnel invalide : corriger dans « Aide SSH ».</p>}
-    </section>
+    </FloatingCard>
   );
 }

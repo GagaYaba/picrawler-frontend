@@ -1,4 +1,5 @@
 import { ABSENT } from '../domain/format';
+import { FloatingCard } from './FloatingCard';
 
 const LEGS = ['Patte Av.G', 'Patte Av.D', 'Patte Ar.G', 'Patte Ar.D'];
 
@@ -8,10 +9,7 @@ const LEGS = ['Patte Av.G', 'Patte Av.D', 'Patte Ar.G', 'Patte Ar.D'];
  */
 export function ServoPanel() {
   return (
-    <section className="card p-servo" aria-labelledby="servo-h">
-      <h2 id="servo-h" className="card-h">
-        Servomoteurs (4 pattes)
-      </h2>
+    <FloatingCard id="servo" title="Servomoteurs (4 pattes)" className="p-servo">
       <ul className="legs">
         {LEGS.map((l) => (
           <li key={l}>
@@ -28,6 +26,6 @@ export function ServoPanel() {
       <p id="calib-n" className="note">
         Non disponible dans l&apos;API v1.
       </p>
-    </section>
+    </FloatingCard>
   );
 }

@@ -179,6 +179,26 @@ describe('lost link', () => {
   });
 });
 
+describe('header views', () => {
+  it('keeps the button of the open view pressed, and both open the same drawer', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const ssh = screen.getByRole('button', { name: 'Aide SSH' });
+    const maint = screen.getByRole('button', { name: 'Maintenance' });
+    expect(ssh).toHaveAttribute('aria-pressed', 'false');
+    await user.click(ssh);
+    expect(ssh).toHaveAttribute('aria-pressed', 'true');
+    expect(maint).toHaveAttribute('aria-pressed', 'false');
+    await user.click(maint);
+    expect(maint).toHaveAttribute('aria-pressed', 'true');
+    expect(ssh).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByRole('complementary')).toHaveLength(1);
+    await user.click(maint);
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(maint).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
 describe('commands', () => {
   it('are closed before a session', () => {
     noApp();

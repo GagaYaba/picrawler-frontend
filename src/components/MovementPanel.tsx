@@ -1,4 +1,5 @@
 import { LIMITS } from '../domain/limits';
+import { FloatingCard } from './FloatingCard';
 
 export type Move = 'forward' | 'backward' | 'left' | 'right';
 export type Pose = 'sit' | 'stand';
@@ -59,10 +60,7 @@ export function MovementPanel(p: Props) {
     </button>
   );
   return (
-    <section className="card p-move" aria-labelledby="move-h">
-      <h2 id="move-h" className="card-h">
-        Commandes de déplacement
-      </h2>
+    <FloatingCard id="move" title="Commandes de déplacement" className="p-move">
       {p.disabled && p.gate && (
         <p className="gate" role="status">
           {p.gate}
@@ -137,6 +135,6 @@ export function MovementPanel(p: Props) {
           </button>
         </div>
       </div>
-    </section>
+    </FloatingCard>
   );
 }

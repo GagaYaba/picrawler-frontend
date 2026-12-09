@@ -41,7 +41,6 @@ export function ModelPanel({ telemetry, lost }: Props) {
   }, [telemetry, lost]);
   return (
     <section className={lost ? 'stage-3d lost' : 'stage-3d'} aria-label="Modèle 3D du PiCrawler">
-      <div className="floor" aria-hidden="true" />
       {unavailable ? (
         <p className="note stage-msg">Modèle 3D indisponible.</p>
       ) : (

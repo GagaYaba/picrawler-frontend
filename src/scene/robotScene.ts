@@ -8,8 +8,6 @@ export type { ServoAngle } from './status';
 
 /** Couleurs de la charte (section 07, scène 3D). */
 const C = {
-  grid: [0xd5d2c8, 0xf3efe5],
-  gridOp: 0.9,
   ring: 0x20477d,
   pts: 0xd5d2c8,
   tickMin: 0x14130f,
@@ -124,10 +122,6 @@ export async function createRobotScene(
   rim.position.set(-4, 2, -3);
   scene.add(rim);
 
-  const grid = new THREE.GridHelper(12, 24, C.grid[0], C.grid[1]);
-  (grid.material as THREE.Material).transparent = true;
-  (grid.material as THREE.Material).opacity = C.gridOp;
-  scene.add(grid);
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(1.75, 1.765, 128),
     new THREE.MeshBasicMaterial({ color: C.ring, side: THREE.DoubleSide }),
