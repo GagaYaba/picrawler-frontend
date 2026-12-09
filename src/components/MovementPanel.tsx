@@ -5,9 +5,6 @@ import { FloatingCard } from './FloatingCard';
 export type { Move };
 export type Pose = 'sit' | 'stand';
 
-/** Identifiant de la carte : portée des raccourcis Z Q S D. */
-export const MOVE_CARD_ID = 'move-card';
-
 type Props = {
   disabled: boolean;
   /** Raison de la fermeture des commandes, annoncée aux lecteurs d'écran. */
@@ -16,9 +13,6 @@ type Props = {
   steps: string;
   /** Ordre de déplacement en cours d'envoi, mis en évidence sur le pavé. */
   active: Move | null;
-  /** Z Q S D agissent dans toute la page (désactivé : seulement avec le focus dans cette carte). */
-  lettersEverywhere: boolean;
-  onLettersEverywhere: (v: boolean) => void;
   onSpeed: (v: number) => void;
   onSteps: (v: string) => void;
   onMove: (m: Move) => void;
@@ -39,9 +33,8 @@ const RIGHT = 'M18 12L7 5v14z';
 
 /**
  * Commandes de déplacement : pavé circulaire (anneau de 4 secteurs et bouton Stop central),
- * vitesse de 20 à 70, poses. Ce sont des boutons : clic, Entrée ou Espace. Le clavier (flèches,
- * Z Q S D) est géré par `useMovementKeys` ; les lettres sont réservées à cette carte, sauf choix
- * contraire de l'utilisatrice (case « toute la page »).
+ * vitesse de 20 à 70, poses. Ce sont des boutons : clic, Entrée ou Espace. Les flèches du clavier sont
+ * gérées par `useMovementKeys`.
  */
 export function MovementPanel(p: Props) {
   const sector = (m: Move, label: string, d: string) => (
@@ -56,12 +49,7 @@ export function MovementPanel(p: Props) {
     </button>
   );
   return (
-    <FloatingCard
-      id="move"
-      domId={MOVE_CARD_ID}
-      title="Commandes de déplacement"
-      className="p-move"
-    >
+    <FloatingCard id="move" title="Commandes de déplacement" className="p-move">
       {p.disabled && p.gate && (
         <p className="gate" role="status">
           {p.gate}
@@ -126,17 +114,8 @@ export function MovementPanel(p: Props) {
         />
       </div>
       <p className="note keys">
-        Clavier : flèches, ou Z (avancer), S (reculer), Q (gauche), D (droite). Échap : arrêt
-        d&apos;urgence.
+        Clavier : flèches pour avancer, reculer et tourner. Échap : arrêt d&apos;urgence.
       </p>
-      <label className="inline check">
-        <input
-          type="checkbox"
-          checked={p.lettersEverywhere}
-          onChange={(e) => p.onLettersEverywhere(e.target.checked)}
-        />{' '}
-        Z Q S D dans toute la page
-      </label>
       <div className="inline" role="group" aria-label="Posture">
         <span className="name">Posture :</span>
         <div className="seg">

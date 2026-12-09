@@ -20,8 +20,6 @@ type Props = {
   id: string;
   title: string;
   className?: string;
-  /** Attribut `id` de la carte, pour la cibler (portée d'un raccourci par exemple). */
-  domId?: string;
   children: React.ReactNode;
 };
 
@@ -53,7 +51,7 @@ const Chevron = ({ up }: { up: boolean }) => (
  * clavier (poignée ciblée : flèches, Maj pour de grands pas, Début pour replacer). Aucune touche
  * de caractère, et jamais Échap, réservé à l'arrêt d'urgence. La carte reste dans la vue.
  */
-export function FloatingCard({ id, title, className = '', domId, children }: Props) {
+export function FloatingCard({ id, title, className = '', children }: Props) {
   const uid = useId();
   const headId = `${uid}-h`;
   const bodyId = `${uid}-b`;
@@ -185,7 +183,6 @@ export function FloatingCard({ id, title, className = '', domId, children }: Pro
   return (
     <section
       ref={ref}
-      id={domId}
       className={`card ${className}${dragging ? ' dragging' : ''}`}
       aria-labelledby={headId}
       style={{ transform: `translate(${layout.x}px, ${layout.y}px)` }}

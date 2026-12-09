@@ -50,7 +50,6 @@ const OS_LABEL: Record<Os, string> = { ps: 'PowerShell', cmd: 'CMD', sh: 'Bash /
 /** Touches de pilotage : voir `useMovementKeys`. */
 const KEYS: [string, string][] = [
   ['Flèches', 'avancer, reculer, tourner à gauche ou à droite (partout dans la page)'],
-  ['Z · S · Q · D', 'avancer, reculer, gauche, droite (focus dans les commandes de déplacement)'],
   ['Échap', "arrêt d'urgence ; il ne se relâche jamais par une touche"],
 ];
 
@@ -476,6 +475,21 @@ export function HelpDrawer(p: Props) {
           ))}
         </dl>
       </details>
+
+      <section aria-labelledby="maint-h">
+        <h3 id="maint-h">Maintenance</h3>
+        <div className="row">
+          <button type="button" className="btn" disabled aria-describedby="maint-n">
+            Redémarrer le robot
+          </button>
+          <button type="button" className="btn" disabled aria-describedby="maint-n">
+            Mettre à jour le logiciel
+          </button>
+        </div>
+        <p id="maint-n" className="note">
+          Non disponible dans l&apos;API v1.
+        </p>
+      </section>
 
       <ProfileForm settings={p.settings} onSettings={p.onSettings} />
 

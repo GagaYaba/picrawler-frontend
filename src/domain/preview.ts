@@ -1,11 +1,10 @@
 /**
  * Aperçu 3D des ordres envoyés. Le contrat v1 ne renvoie aucune position : le modèle avance donc
- * d'après les ordres que le robot a acceptés, jamais d'après une mesure. Ces valeurs ne sont pas
- * affichées en chiffres ; elles ne servent qu'à l'animation et restent indicatives.
- * - longueur d'un pas : 6,8 cm, déduite de la mesure du 7 novembre 2026 ;
- * - rotation d'un pas : 15°, hypothèse [À MESURER].
+ * d'après les ordres que le robot a acceptés, jamais d'après une mesure. Ces valeurs ne servent
+ * qu'à l'animation : elles ne représentent aucune distance ni aucun angle réels et ne sont
+ * jamais affichées.
  */
-export const PREVIEW = { stepCm: 6.8, turnDegPerStep: 15, limitCm: 80 };
+export const PREVIEW = { stepCm: 7, turnDegPerStep: 15, limitCm: 80 };
 
 export type Move = 'forward' | 'backward' | 'left' | 'right';
 

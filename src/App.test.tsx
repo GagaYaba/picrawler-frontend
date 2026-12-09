@@ -612,29 +612,15 @@ describe('keyboard and 3D preview', () => {
     expect(api.walk).not.toHaveBeenCalled();
   });
 
-  it('answers Z Q S D only with the focus in the movement card, unless asked otherwise', async () => {
+  it('has no letter shortcut: Z Q S D do nothing, anywhere', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);
-    await user.keyboard('z');
-    expect(api.walk).not.toHaveBeenCalled();
+    await user.keyboard('zqsd');
     screen.getByRole('button', { name: 'Avancer' }).focus();
-    await user.keyboard('z');
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 2, 40));
-    await user.keyboard('q');
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 2, 40));
-    await user.keyboard('s');
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 2, 40));
-    await user.keyboard('d');
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 2, 40));
-  });
-
-  it('answers Z Q S D in the whole page once the user turns that option on', async () => {
-    const api = fakeApi();
-    const { user } = await openSession(api);
-    await user.click(screen.getByRole('checkbox', { name: 'Z Q S D dans toute la page' }));
-    (document.activeElement as HTMLElement).blur();
-    await user.keyboard('z');
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 2, 40));
+    await user.keyboard('zqsd');
+    expect(api.walk).not.toHaveBeenCalled();
+    expect(api.turn).not.toHaveBeenCalled();
+    expect(screen.queryByRole('checkbox', { name: /Z Q S D/ })).not.toBeInTheDocument();
   });
 
   it('does not move the robot while the stop is engaged or the link is closed', async () => {
@@ -696,5 +682,19 @@ describe('brand and camera size', () => {
   it('widens the camera column once the robot is connected', async () => {
     await openSession(fakeApi());
     await waitFor(() => expect(document.querySelector('.col-right')).toHaveClass('wide'));
+  });
+});
+
+describe('maintenance', () => {
+  it('shows « Redémarrer » and « Mettre à jour » greyed out: no route in the v1 API', async () => {
+    const user = userEvent.setup();
+    noApp();
+    await user.click(screen.getByRole('button', { name: 'Aide' }));
+    const drawer = screen.getByRole('complementary', { name: 'Aide' });
+    for (const name of ['Redémarrer le robot', 'Mettre à jour le logiciel']) {
+      const b = within(drawer).getByRole('button', { name });
+      expect(b).toBeDisabled();
+      expect(b).toHaveAccessibleDescription("Non disponible dans l'API v1.");
+    }
   });
 });

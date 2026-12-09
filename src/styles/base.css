@@ -392,10 +392,6 @@ header.top {
 .keys {
   margin: 8px 0 0;
 }
-.check {
-  font-size: 12px;
-  cursor: pointer;
-}
 .toasts {
   position: absolute;
   left: 50%;

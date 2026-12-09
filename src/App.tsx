@@ -5,7 +5,7 @@ import { CameraPanel } from './components/CameraPanel';
 import { EmergencyStop } from './components/EmergencyStop';
 import { HelpDrawer, type LinkKind, type TestResult } from './components/HelpDrawer';
 import { ModelPanel, type Expected, type Order } from './components/ModelPanel';
-import { MOVE_CARD_ID, MovementPanel, type Move, type Pose } from './components/MovementPanel';
+import { MovementPanel, type Move, type Pose } from './components/MovementPanel';
 import { ReleaseConfirm } from './components/ReleaseConfirm';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { TokenForm } from './components/TokenForm';
@@ -108,7 +108,6 @@ export function App({ createApi = createRobotApi }: Props) {
     setOrder(null);
     if (ok === true) setExpected({ posture: p === 'sit' ? 'sitting' : 'standing', since: shown });
   };
-  const [lettersEverywhere, setLettersEverywhere] = useState(false);
 
   // Assistant réseau et SSH.
   // Ouvert au départ : la saisie du jeton s'y trouve ; il se referme à l'ouverture de la session.
@@ -145,8 +144,6 @@ export function App({ createApi = createRobotApi }: Props) {
   useMovementKeys({
     enabled: gate === undefined,
     onMove: (m) => void move(m),
-    lettersEverywhere,
-    scopeId: MOVE_CARD_ID,
   });
   const problem = stop.message ?? error?.message ?? null;
   const connected = api !== null && link && telemetry?.connected === true;
@@ -226,8 +223,6 @@ export function App({ createApi = createRobotApi }: Props) {
               speed={speed}
               steps={steps}
               active={order?.kind === 'move' ? order.move : null}
-              lettersEverywhere={lettersEverywhere}
-              onLettersEverywhere={setLettersEverywhere}
               onSpeed={setSpeed}
               onSteps={setSteps}
               onMove={(m) => void move(m)}

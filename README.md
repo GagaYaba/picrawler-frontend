@@ -48,9 +48,9 @@ L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (j
 ## Pilotage au clavier et aperçu 3D
 
 - Flèches : avancer, reculer, tourner à gauche ou à droite, partout dans la page sauf dans un champ, un curseur ou la vue 3D (où elles tournent la caméra).
-- Z, S, Q, D (clavier AZERTY) : mêmes ordres. Ce sont des raccourcis à une seule touche : ils n'agissent que si le focus est dans la carte « Commandes de déplacement », ou si la case « Z Q S D dans toute la page » est cochée (RGAA 12.10).
+- Pas de lettre : une touche de caractère seule se déclenche par erreur en tapant et gêne la commande vocale.
 - Échap : arrêt d'urgence, jamais lu comme une commande de déplacement.
-- Pendant l'envoi d'un ordre, le modèle 3D le rejoue (marche, rotation, debout, assis). C'est un aperçu : le contrat v1 ne renvoie aucune position, le modèle avance donc d'après les ordres que le robot a acceptés (pas de 6,8 cm déduit, rotation de 15° par pas à mesurer) et revient en place si l'ordre est refusé. La vue le dit (« aperçu », « position indicative »). La posture réelle vient de la télémétrie.
+- Pendant l'envoi d'un ordre, le modèle 3D le rejoue (marche, rotation, debout, assis). C'est un aperçu : le contrat v1 ne renvoie aucune position, le modèle avance donc d'après les ordres que le robot a acceptés, de façon indicative, et revient en place si l'ordre est refusé. La vue le dit (« aperçu », « position indicative »). La posture réelle vient de la télémétrie.
 
 ## Vérifications
 
