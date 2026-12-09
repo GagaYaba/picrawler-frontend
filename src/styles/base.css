@@ -447,6 +447,35 @@ header.top {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+.card.collapsed {
+  padding-bottom: 12px;
+}
+.card.collapsed .card-h {
+  margin-bottom: 0;
+}
+.card-toggle {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.card-toggle small {
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: underline;
+}
 .name {
   font-weight: 600;
 }

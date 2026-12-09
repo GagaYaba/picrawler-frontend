@@ -38,7 +38,7 @@ export function CameraPanel({ url, large = false }: Props) {
   const running = state === 'connecting' || state === 'active';
   const [title, hint] = TEXT[state];
   return (
-    <Card title="Flux caméra" className={`p-cam${large ? ' large' : ''}`}>
+    <Card title="Flux caméra" startCollapsed className={`p-cam${large ? ' large' : ''}`}>
       <div className={`feed ${state}`}>
         {running && url && (
           <img

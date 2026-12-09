@@ -402,6 +402,7 @@ describe('camera feed', () => {
     const user = userEvent.setup();
     noApp();
     const cam = screen.getByRole('region', { name: 'Flux caméra' });
+    await user.click(within(cam).getByRole('button', { name: /Développer/ }));
     expect(within(cam).getByText('Flux non lancé')).toBeInTheDocument();
     expect(within(cam).getByText('Tunnel SSH requis')).toBeInTheDocument();
     expect(cam.querySelector('img')).toBeNull();
@@ -414,6 +415,7 @@ describe('camera feed', () => {
     const user = userEvent.setup();
     noApp();
     const cam = screen.getByRole('region', { name: 'Flux caméra' });
+    await user.click(within(cam).getByRole('button', { name: /Développer/ }));
     await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
     const img = cam.querySelector('img')!;
     img.dispatchEvent(new Event('load'));
@@ -429,6 +431,7 @@ describe('camera feed', () => {
     const user = userEvent.setup();
     noApp();
     const cam = screen.getByRole('region', { name: 'Flux caméra' });
+    await user.click(within(cam).getByRole('button', { name: /Développer/ }));
     await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
     cam.querySelector('img')!.dispatchEvent(new Event('error'));
     expect(await within(cam).findByText('Flux indisponible')).toBeInTheDocument();
@@ -655,6 +658,72 @@ describe('maintenance', () => {
       expect(b).toBeDisabled();
       expect(b).toHaveAccessibleDescription("Non disponible : pas encore de route dans l'API v1.");
     }
+  });
+});
+
+describe('collapsible cards', () => {
+  it('collapses and expands each card from its title, with ARIA, and stores nothing', async () => {
+    const user = userEvent.setup();
+    noApp();
+    for (const name of ['Télémétrie', 'Commandes de déplacement']) {
+      const card = screen.getByRole('region', { name });
+      const toggle = within(card).getByRole('button', { name: new RegExp(`^${name}`) });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const body = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+      expect(body).toBeVisible();
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(body).not.toBeVisible();
+      await user.click(toggle);
+      expect(body).toBeVisible();
+    }
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('starts with the camera card collapsed', () => {
+    noApp();
+    const cam = screen.getByRole('region', { name: 'Flux caméra' });
+    expect(within(cam).getByRole('button', { name: /Développer/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(within(cam).queryByRole('button', { name: 'Lancer le flux vidéo' })).toBeNull();
+  });
+});
+
+describe('3D scene size', () => {
+  it('keeps the camera aspect ratio and the renderer in step with the canvas', async () => {
+    const { fitToCanvas, observeSize } =
+      await vi.importActual<typeof import('./scene/robotScene')>('./scene/robotScene');
+    const THREE = await import('three');
+    let notify: () => void = () => undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          notify = cb;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    const canvas = document.createElement('canvas');
+    const size = { w: 800, h: 400 };
+    Object.defineProperty(canvas, 'clientWidth', { get: () => size.w });
+    Object.defineProperty(canvas, 'clientHeight', { get: () => size.h });
+    const renderer = { setSize: vi.fn() };
+    const camera = new THREE.PerspectiveCamera(35, 1.6, 0.1, 100);
+    const stop = observeSize(canvas, () => fitToCanvas(canvas, renderer, camera));
+    size.w = 300;
+    size.h = 600;
+    notify();
+    expect(camera.aspect).toBeCloseTo(0.5);
+    expect(renderer.setSize).toHaveBeenLastCalledWith(300, 600, false);
+    stop();
+    expect(disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 

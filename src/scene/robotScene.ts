@@ -74,6 +74,28 @@ const SCALE = 0.0085;
 const POSES = { sitting: { h: 0.16, r: 0.68 }, standing: { h: 0.42, r: 0.86 } };
 const GROUND_OFFSET = 0.08;
 
+/** Aligne le rendu et le rapport d'aspect de la caméra sur la taille affichée du canvas. */
+export function fitToCanvas(
+  canvas: HTMLCanvasElement,
+  renderer: { setSize: (w: number, h: number, updateStyle?: boolean) => void },
+  camera: THREE.PerspectiveCamera,
+) {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+/** Appelle `onResize` à chaque changement de taille du canvas ; renvoie la fonction qui l'arrête. */
+export function observeSize(canvas: HTMLCanvasElement, onResize: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(onResize);
+  observer.observe(canvas);
+  return () => observer.disconnect();
+}
+
 /**
  * Monte la scène 3D dans le canevas. `modelUrl` est un fichier glTF binaire dont les noeuds
  * `leg<k>_hip|fem|tib|yaw` portent les mesures du rig. Renvoie une promesse qui échoue si le
@@ -474,14 +496,7 @@ export async function createRobotScene(
   };
 
   let raf = 0;
-  const resize = () => {
-    const w = canvas.clientWidth;
-    const hh = canvas.clientHeight;
-    if (!w || !hh) return;
-    renderer.setSize(w, hh, false);
-    camera.aspect = w / hh;
-    camera.updateProjectionMatrix();
-  };
+  const resize = () => fitToCanvas(canvas, renderer, camera);
   const loop = (t: number) => {
     const dt = Math.min(0.05, (t - clock.last) / 1000);
     clock.last = t;
@@ -524,7 +539,7 @@ export async function createRobotScene(
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  window.addEventListener('resize', resize);
+  const stopObserving = observeSize(canvas, resize);
 
   resize();
   placeCamera();
@@ -565,7 +580,7 @@ export async function createRobotScene(
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', up);
-      window.removeEventListener('resize', resize);
+      stopObserving();
       overlay.remove();
       renderer.dispose();
     },
