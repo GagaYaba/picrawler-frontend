@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import { ModelPanel } from './components/ModelPanel';
 import { ORIGIN } from './domain/preview';
@@ -667,7 +667,7 @@ describe('collapsible cards', () => {
     noApp();
     for (const name of ['Télémétrie', 'Commandes de déplacement']) {
       const card = screen.getByRole('region', { name });
-      const toggle = within(card).getByRole('button', { name: new RegExp(`^${name}`) });
+      const toggle = within(card).getByRole('button', { name: `Réduire la carte ${name}` });
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
       const body = document.getElementById(toggle.getAttribute('aria-controls')!)!;
       expect(body).toBeVisible();
@@ -684,11 +684,106 @@ describe('collapsible cards', () => {
   it('starts with the camera card collapsed', () => {
     noApp();
     const cam = screen.getByRole('region', { name: 'Flux caméra' });
-    expect(within(cam).getByRole('button', { name: /Développer/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    const toggle = within(cam).getByRole('button', { name: 'Développer la carte Flux caméra' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Réduite : seuls le titre et la flèche restent visibles.
+    expect(within(cam).getByText('Flux caméra')).toBeVisible();
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).not.toBeVisible();
     expect(within(cam).queryByRole('button', { name: 'Lancer le flux vidéo' })).toBeNull();
+  });
+});
+
+describe('movable cards', () => {
+  const ZONE = { left: 0, top: 0, right: 1000, bottom: 800 };
+  const rect = (r: typeof ZONE) =>
+    ({ ...r, x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top }) as DOMRect;
+
+  beforeEach(() => {
+    // jsdom ne mesure rien : zone du studio de 1000 × 800, carte de 270 × 100 posée en (16, 16).
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return rect(this.classList.contains('studio') ? ZONE : { ...ZONE, right: 0, bottom: 0 });
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(270);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(16);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(16);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const card = (name: string) => screen.getByRole('region', { name });
+  const grip = (name: string) =>
+    within(card(name)).getByRole('button', { name: new RegExp(`^${name} : déplacer`) });
+  const at = (name: string) => {
+    const [x = '0', y = '0'] = /translate\(([^)]*)\)/
+      .exec(card(name).style.transform)![1]
+      .split(',');
+    return `${parseInt(x)},${parseInt(y)}`;
+  };
+
+  it('moves a card by 10 px, or 50 px with Shift, from the keyboard', async () => {
+    const user = userEvent.setup();
+    noApp();
+    grip('Télémétrie').focus();
+    await user.keyboard('{ArrowRight}');
+    expect(at('Télémétrie')).toBe('10,0');
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(at('Télémétrie')).toBe('10,50');
+    expect(at('Commandes de déplacement')).toBe('0,0');
+  });
+
+  it('does not drive the robot when the arrows move a card', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    render(<App createApi={() => api as never} />);
+    await user.click(screen.getByRole('button', { name: "Fermer l'aide" }));
+    grip('Télémétrie').focus();
+    await user.keyboard('{ArrowUp}{ArrowLeft}');
+    expect(api.walk).not.toHaveBeenCalled();
+    expect(api.turn).not.toHaveBeenCalled();
+  });
+
+  it('never leaves the visible area, under the header', async () => {
+    const user = userEvent.setup();
+    noApp();
+    grip('Flux caméra').focus();
+    await user.keyboard('{Shift>}' + '{ArrowLeft}'.repeat(40) + '{/Shift}');
+    expect(at('Flux caméra')).toBe('-16,0');
+    await user.keyboard('{Shift>}' + '{ArrowDown}'.repeat(40) + '{/Shift}');
+    expect(at('Flux caméra')).toBe('-16,684');
+    await user.keyboard('{Shift>}' + '{ArrowRight}'.repeat(40) + '{/Shift}');
+    expect(at('Flux caméra')).toBe('714,684');
+    await user.keyboard('{Shift>}' + '{ArrowUp}'.repeat(40) + '{/Shift}');
+    expect(at('Flux caméra')).toBe('714,-16');
+  });
+
+  it('moves a card by its title with the pointer, bounded, and stores nothing', () => {
+    noApp();
+    const handle = grip('Télémétrie');
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 50, clientY: 50, button: 0 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 150, clientY: 90 });
+    expect(at('Télémétrie')).toBe('100,40');
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 5000, clientY: 5000 });
+    expect(at('Télémétrie')).toBe('714,684');
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 0, clientY: 0 });
+    expect(at('Télémétrie')).toBe('714,684');
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('toggles from the arrow without starting a move', async () => {
+    const user = userEvent.setup();
+    noApp();
+    const toggle = within(card('Télémétrie')).getByRole('button', {
+      name: 'Réduire la carte Télémétrie',
+    });
+    await user.click(toggle);
+    expect(
+      within(card('Télémétrie')).getByRole('button', { name: 'Développer la carte Télémétrie' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(at('Télémétrie')).toBe('0,0');
   });
 });
 

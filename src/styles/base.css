@@ -441,6 +441,9 @@ header.top {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 .card-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 6px;
   font-size: 12px;
   font-weight: 700;
@@ -453,12 +456,8 @@ header.top {
 .card.collapsed .card-h {
   margin-bottom: 0;
 }
+.card-grip,
 .card-toggle {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
   padding: 2px 0;
   background: none;
   border: 0;
@@ -466,15 +465,27 @@ header.top {
   letter-spacing: inherit;
   text-transform: inherit;
   color: inherit;
-  text-align: left;
-  cursor: pointer;
 }
-.card-toggle small {
-  font-size: 11px;
-  font-weight: 400;
-  text-transform: none;
-  letter-spacing: 0;
-  text-decoration: underline;
+.card-grip {
+  flex: 1;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+.card.dragging {
+  z-index: 20;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.card.dragging .card-grip {
+  cursor: grabbing;
+}
+.card-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 .name {
   font-weight: 600;
