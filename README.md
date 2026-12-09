@@ -43,7 +43,14 @@ ssh <utilisateur>@<adresse de la Pi>                          # connexion SSH
 ssh -N -L 9001:127.0.0.1:9000 <utilisateur>@<adresse de la Pi>  # tunnel de la caméra
 ```
 
-L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. Dans l'application, le panneau « Flux caméra SSH » ne charge rien tant que l'utilisatrice n'a pas cliqué sur « Lancer le flux vidéo ». Le tiroir « Aide SSH » compose ces deux commandes à partir de l'hôte, de l'utilisateur et des ports saisis (aucun mot de passe n'est demandé ni enregistré ; hôte, utilisateur et ports sont gardés dans le navigateur, le jeton reste en mémoire).
+L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (jamais l'adresse de la Pi sur le port 9000). Le flux ne porte pas de jeton : il reste limité au tunnel, sans relais vidéo. Dans l'application, le panneau « Flux caméra » ne charge rien tant que l'utilisatrice n'a pas cliqué sur « Lancer le flux vidéo ». Le tiroir « Aide » compose ces deux commandes à partir de l'hôte, de l'utilisateur et des ports saisis (aucun mot de passe n'est demandé ni enregistré ; hôte, utilisateur et ports sont gardés dans le navigateur, le jeton reste en mémoire).
+
+## Pilotage au clavier et aperçu 3D
+
+- Flèches : avancer, reculer, tourner à gauche ou à droite, partout dans la page sauf dans un champ, un curseur ou la vue 3D (où elles tournent la caméra).
+- Z, S, Q, D (clavier AZERTY) : mêmes ordres. Ce sont des raccourcis à une seule touche : ils n'agissent que si le focus est dans la carte « Commandes de déplacement », ou si la case « Z Q S D dans toute la page » est cochée (RGAA 12.10).
+- Échap : arrêt d'urgence, jamais lu comme une commande de déplacement.
+- Pendant l'envoi d'un ordre, le modèle 3D le rejoue (marche, rotation, debout, assis). C'est un aperçu : le contrat v1 ne renvoie aucune position, le modèle avance donc d'après les ordres que le robot a acceptés (pas de 6,8 cm déduit, rotation de 15° par pas à mesurer) et revient en place si l'ordre est refusé. La vue le dit (« aperçu », « position indicative »). La posture réelle vient de la télémétrie.
 
 ## Vérifications
 

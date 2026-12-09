@@ -27,9 +27,10 @@ export const ThermometerIcon = () => (
     <path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z" />
   </Svg>
 );
-export const SignalIcon = () => (
+export const RobotIcon = () => (
   <Svg>
-    <path d="M5 20v-4M10 20v-8M15 20v-12M20 20V4" />
+    <rect x="4" y="9" width="16" height="7" rx="2" />
+    <path d="M7 16v4M12 16v4M17 16v4M9 12.5h.01M15 12.5h.01" />
   </Svg>
 );
 export const CameraIcon = ({ size = 34 }: { size?: number }) => (

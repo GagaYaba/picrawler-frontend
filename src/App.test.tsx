@@ -42,7 +42,7 @@ async function openSession(api: ReturnType<typeof fakeApi>) {
 /** Sans session, le tiroir (saisie du jeton) est ouvert au départ ; on le ferme pour voir les cartes. */
 const noApp = () => {
   render(<App createApi={vi.fn() as never} />);
-  fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+  fireEvent.click(screen.getByRole('button', { name: "Fermer l'aide" }));
 };
 const header = () => screen.getByRole('banner');
 const stopButton = () => screen.getByRole('button', { name: /Arrêt (d'urgence|enclenché)/ });
@@ -59,18 +59,15 @@ describe('shell', () => {
   it('shows every block of the studio, with « — » and no simulated data before a session', () => {
     const createApi = vi.fn();
     render(<App createApi={createApi as never} />);
-    fireEvent.click(screen.getByRole('button', { name: "Fermer l'assistant" }));
+    fireEvent.click(screen.getByRole('button', { name: "Fermer l'aide" }));
     expect(screen.getByRole('region', { name: 'Modèle 3D du PiCrawler' })).toBeInTheDocument();
-    for (const name of [
-      'Télémétrie',
-      'Commandes de déplacement',
-      'Flux caméra SSH',
-      'Servomoteurs (4 pattes)',
-    ]) {
+    for (const name of ['Télémétrie', 'Commandes de déplacement', 'Flux caméra']) {
       expect(screen.getByRole('region', { name })).toBeInTheDocument();
     }
     expect(within(header()).getByText('Non connecté')).toBeInTheDocument();
-    expect(within(header()).getAllByText('—')).toHaveLength(3); // pulsation, batterie, CPU
+    expect(within(header()).getAllByText('—')).toHaveLength(1); // pulsation
+    // La télémétrie n'est affichée qu'une fois : dans sa carte, pas dans le bandeau.
+    expect(within(header()).queryByText(/Batterie|CPU/)).not.toBeInTheDocument();
     expect(screen.getByText('Vue 3D — posture : —')).toBeInTheDocument();
     expect(createApi).not.toHaveBeenCalled();
   });
@@ -80,16 +77,14 @@ describe('shell', () => {
     expect(screen.queryByRole('button', { name: 'Saluer' })).not.toBeInTheDocument();
   });
 
-  it('marks what the v1 contract cannot provide as « non mesuré » or unavailable', () => {
+  it('shows nothing the v1 contract cannot provide: no servo card, no Wi-Fi signal, no calibration', () => {
     noApp();
+    expect(screen.queryByRole('region', { name: /Servomoteurs/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Signal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/non mesuré/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Calibration/ })).not.toBeInTheDocument();
     const tele = screen.getByRole('region', { name: 'Télémétrie' });
-    expect(within(tele).getByText('non mesuré')).toBeInTheDocument();
-    const servos = screen.getByRole('region', { name: 'Servomoteurs (4 pattes)' });
-    expect(within(servos).getAllByText('non mesuré')).toHaveLength(4);
-    expect(within(servos).queryByText(/\bOK\b/)).not.toBeInTheDocument();
-    const calib = within(servos).getByRole('button', { name: 'Calibration & Diagnostics' });
-    expect(calib).toBeDisabled();
-    expect(calib).toHaveAccessibleDescription("Non disponible dans l'API v1.");
+    expect(within(tele).getByText('Posture :').parentElement).toHaveTextContent('Posture : —');
   });
 });
 
@@ -97,7 +92,7 @@ describe('session and token', () => {
   it('opens the drawer at start with the token field, and closes it once the session is open', async () => {
     const user = userEvent.setup();
     render(<App createApi={vi.fn(() => fakeApi()) as never} />);
-    const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    const drawer = screen.getByRole('complementary', { name: 'Aide' });
     expect(within(drawer).getByLabelText("Jeton de l'utilisatrice")).toHaveAttribute(
       'type',
       'password',
@@ -121,7 +116,7 @@ describe('session and token', () => {
   it('closing the session forgets the token and the robot data', async () => {
     const { user } = await openSession(fakeApi());
     await waitFor(() => expect(within(header()).getByText('Connecté')).toBeInTheDocument());
-    await user.click(screen.getByRole('button', { name: 'Aide SSH' }));
+    await user.click(screen.getByRole('button', { name: 'Aide' }));
     await user.click(screen.getByRole('button', { name: 'Fermer la session' }));
     expect(screen.getByLabelText("Jeton de l'utilisatrice")).toHaveValue('');
     expect(within(header()).getByText('Non connecté')).toBeInTheDocument();
@@ -138,7 +133,6 @@ describe('telemetry', () => {
     // Température absente : « — » et aucun niveau.
     expect(within(tele).getAllByText('—').length).toBeGreaterThanOrEqual(1);
     expect(within(tele).queryByText(/Alerte/)).not.toBeInTheDocument();
-    expect(within(header()).getByText('7,6 V')).toBeInTheDocument();
     expect(screen.getByText('Vue 3D — posture : assis')).toBeInTheDocument();
     expect(api.heartbeat).toHaveBeenCalled();
   });
@@ -166,13 +160,15 @@ describe('lost link', () => {
     });
     await openSession(api);
     expect(await within(header()).findByText('Liaison perdue')).toBeInTheDocument();
-    expect(within(header()).getAllByText('—')).toHaveLength(3);
+    expect(within(header()).getAllByText('—')).toHaveLength(1);
+    const tele = screen.getByRole('region', { name: 'Télémétrie' });
+    expect(within(tele).getAllByText('—').length).toBeGreaterThanOrEqual(3);
     expect(
       screen.getByText("Liaison perdue : le robot s'est immobilisé assis", { exact: false }),
     ).toBeInTheDocument();
     expect(screen.getByText('Posture : assis — repli de sécurité')).toBeInTheDocument();
     expect(screen.getAllByText(new RegExp(AUTH)).length).toBeGreaterThan(0);
-    const drawer = screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    const drawer = screen.getByRole('complementary', { name: 'Aide' });
     expect(within(drawer).getByText(/LIAISON PERDUE/)).toBeInTheDocument();
     // Commandes fermées.
     expect(screen.getByRole('button', { name: 'Debout' })).toBeDisabled();
@@ -180,11 +176,11 @@ describe('lost link', () => {
 });
 
 describe('header views', () => {
-  it('has one « Aide SSH » button, black while its drawer is open, and no « Maintenance » button', async () => {
+  it('has one « Aide » button, black while its drawer is open, and no « Maintenance » button', async () => {
     const user = userEvent.setup();
     noApp();
     expect(screen.queryByRole('button', { name: 'Maintenance' })).not.toBeInTheDocument();
-    const ssh = screen.getByRole('button', { name: 'Aide SSH' });
+    const ssh = screen.getByRole('button', { name: 'Aide' });
     expect(ssh).toHaveAttribute('aria-pressed', 'false');
     await user.click(ssh);
     expect(ssh).toHaveAttribute('aria-pressed', 'true');
@@ -386,7 +382,7 @@ describe('camera feed', () => {
   it('loads nothing until the user clicks « Lancer le flux vidéo »', async () => {
     const user = userEvent.setup();
     noApp();
-    const cam = screen.getByRole('region', { name: 'Flux caméra SSH' });
+    const cam = screen.getByRole('region', { name: 'Flux caméra' });
     expect(within(cam).getByText('Flux non lancé')).toBeInTheDocument();
     expect(within(cam).getByText('Tunnel SSH requis')).toBeInTheDocument();
     expect(cam.querySelector('img')).toBeNull();
@@ -398,7 +394,7 @@ describe('camera feed', () => {
   it('goes active on the first image, and can be stopped', async () => {
     const user = userEvent.setup();
     noApp();
-    const cam = screen.getByRole('region', { name: 'Flux caméra SSH' });
+    const cam = screen.getByRole('region', { name: 'Flux caméra' });
     await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
     const img = cam.querySelector('img')!;
     img.dispatchEvent(new Event('load'));
@@ -413,7 +409,7 @@ describe('camera feed', () => {
   it('reports an unavailable feed', async () => {
     const user = userEvent.setup();
     noApp();
-    const cam = screen.getByRole('region', { name: 'Flux caméra SSH' });
+    const cam = screen.getByRole('region', { name: 'Flux caméra' });
     await user.click(within(cam).getByRole('button', { name: 'Lancer le flux vidéo' }));
     cam.querySelector('img')!.dispatchEvent(new Event('error'));
     expect(await within(cam).findByText('Flux indisponible')).toBeInTheDocument();
@@ -423,8 +419,8 @@ describe('camera feed', () => {
 
 describe('network and SSH assistant', () => {
   const openDrawer = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole('button', { name: 'Aide SSH' }));
-    return screen.getByRole('complementary', { name: 'Assistant réseau & SSH' });
+    await user.click(screen.getByRole('button', { name: 'Aide' }));
+    return screen.getByRole('complementary', { name: 'Aide' });
   };
 
   it('builds the documented commands from what the user types, with no password field', async () => {
@@ -469,26 +465,6 @@ describe('network and SSH assistant', () => {
     expect(await within(drawer).findByText('✓ Copié')).toBeInTheDocument();
   });
 
-  it('switches between the three terminals with the arrow keys', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    const tabs = within(drawer).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['PowerShell', 'CMD', 'Bash']);
-    tabs[0].focus();
-    await user.keyboard('{ArrowRight}');
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('does not claim the PC Wi-Fi is verified until the user confirms it', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    expect(within(drawer).getByText('Non vérifiable par le navigateur')).toBeInTheDocument();
-    await user.click(within(drawer).getByRole('checkbox'));
-    expect(within(drawer).getByText('✓ Confirmé par l’utilisatrice')).toBeInTheDocument();
-  });
-
   it('« Tester la connexion » is closed without a session', async () => {
     const user = userEvent.setup();
     noApp();
@@ -519,29 +495,120 @@ describe('network and SSH assistant', () => {
     expect(await within(drawer).findByText(`▲ ${AUTH}`)).toBeInTheDocument();
   });
 
-  it('maintenance needs two steps and its final action is unavailable in the v1 API', async () => {
-    const user = userEvent.setup();
-    noApp();
-    const drawer = await openDrawer(user);
-    for (const [label, confirm] of [
-      ['Redémarrer le robot', 'Confirmer le redémarrage'],
-      ['Mettre à jour le logiciel', 'Confirmer la mise à jour'],
-    ]) {
-      await user.click(within(drawer).getByRole('button', { name: label }));
-      const final = within(drawer).getByRole('button', { name: confirm });
-      expect(final).toBeDisabled();
-      await user.click(final);
-      expect(final).toBeDisabled();
-      expect(final).toHaveAccessibleDescription("Non disponible dans l'API v1.");
-      await user.click(within(drawer).getAllByRole('button', { name: 'Annuler' })[0]);
-    }
-  });
-
   it('closes with its button', async () => {
     const user = userEvent.setup();
     noApp();
     const drawer = await openDrawer(user);
-    await user.click(within(drawer).getByRole('button', { name: "Fermer l'assistant" }));
+    await user.click(within(drawer).getByRole('button', { name: "Fermer l'aide" }));
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+});
+
+describe('keyboard and 3D preview', () => {
+  it('walks and turns with the arrow keys from anywhere in the page', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 2, 40));
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 2, 40));
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 2, 40));
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 2, 40));
+  });
+
+  it('ignores the arrow keys in a field, so the step count can be edited', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    screen.getByLabelText('Nombre de pas').focus();
+    await user.keyboard('{ArrowUp}');
+    expect(api.walk).not.toHaveBeenCalled();
+  });
+
+  it('answers Z Q S D only with the focus in the movement card, unless asked otherwise', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    await user.keyboard('z');
+    expect(api.walk).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'Avancer' }).focus();
+    await user.keyboard('z');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 2, 40));
+    await user.keyboard('q');
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 2, 40));
+    await user.keyboard('s');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 2, 40));
+    await user.keyboard('d');
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 2, 40));
+  });
+
+  it('answers Z Q S D in the whole page once the user turns that option on', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    await user.click(screen.getByRole('checkbox', { name: 'Z Q S D dans toute la page' }));
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard('z');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 2, 40));
+  });
+
+  it('does not move the robot while the stop is engaged or the link is closed', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(api.emergencyStop).toHaveBeenCalled());
+    await user.keyboard('{ArrowUp}');
+    expect(api.walk).not.toHaveBeenCalled();
+  });
+
+  it('replays the order on the 3D view as a preview, then keeps the position as indicative', async () => {
+    let release: () => void = () => {};
+    const api = fakeApi({
+      walk: vi.fn(() => new Promise((res) => (release = () => res({ id: 'mv-1' })))),
+    });
+    const { user } = await openSession(api);
+    await user.click(screen.getByRole('button', { name: 'Avancer' }));
+    expect(screen.getByText('Vue 3D — ordre en cours : avancer (aperçu)')).toBeInTheDocument();
+    release();
+    expect(await screen.findByText(/position indicative/)).toBeInTheDocument();
+  });
+
+  it('shows the standing order on the model, then the posture reported by the robot', async () => {
+    let release: () => void = () => {};
+    const api = fakeApi({
+      stand: vi.fn(() => new Promise((res) => (release = () => res(undefined)))),
+    });
+    const { user } = await openSession(api);
+    await user.click(screen.getByRole('button', { name: 'Debout' }));
+    expect(
+      screen.getByText('Vue 3D — ordre en cours : se mettre debout (aperçu)'),
+    ).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.queryByText(/ordre en cours/)).not.toBeInTheDocument());
+  });
+
+  it('puts the model back when the robot refuses the order', async () => {
+    const api = fakeApi({
+      walk: vi.fn(async () => {
+        throw new ApiError('estop', "Arrêt d'urgence enclenché.", 409);
+      }),
+    });
+    const { user } = await openSession(api);
+    await user.click(screen.getByRole('button', { name: 'Avancer' }));
+    await screen.findByText("Arrêt d'urgence enclenché.");
+    expect(screen.queryByText(/position indicative/)).not.toBeInTheDocument();
+  });
+});
+
+describe('brand and camera size', () => {
+  it('names the product PiWee with « Picrawler Control » under it', () => {
+    noApp();
+    const home = screen.getByRole('link', { name: 'PiWee, Picrawler Control : accueil' });
+    expect(within(home).getByRole('img', { name: 'PiWee' })).toBeInTheDocument();
+    expect(within(home).getByText('Picrawler Control')).toBeInTheDocument();
+  });
+
+  it('widens the camera column once the robot is connected', async () => {
+    await openSession(fakeApi());
+    await waitFor(() => expect(document.querySelector('.col-right')).toHaveClass('wide'));
   });
 });

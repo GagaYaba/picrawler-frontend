@@ -3,18 +3,19 @@ import { ApiError, createRobotApi } from './api/robotApi';
 import { Brand } from './components/Brand';
 import { CameraPanel } from './components/CameraPanel';
 import { EmergencyStop } from './components/EmergencyStop';
-import { ModelPanel } from './components/ModelPanel';
-import { MovementPanel, type Move, type Pose } from './components/MovementPanel';
-import { NetworkDrawer, type LinkKind, type TestResult } from './components/NetworkDrawer';
+import { HelpDrawer, type LinkKind, type TestResult } from './components/HelpDrawer';
+import { ModelPanel, type Expected, type Order } from './components/ModelPanel';
+import { MOVE_CARD_ID, MovementPanel, type Move, type Pose } from './components/MovementPanel';
 import { ReleaseConfirm } from './components/ReleaseConfirm';
-import { ServoPanel } from './components/ServoPanel';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { TokenForm } from './components/TokenForm';
 import { cameraUrl, loadConnection, saveConnection, type Connection } from './domain/connection';
-import { ABSENT, formatMeasure } from './domain/format';
+import { ABSENT } from './domain/format';
+import { advance, ORIGIN, type Placement } from './domain/preview';
 import { AlertIcon, HeartIcon, HelpIcon } from './components/icons';
 import { useCommands } from './hooks/useCommands';
 import { useEmergencyStop } from './hooks/useEmergencyStop';
+import { useMovementKeys } from './hooks/useMovementKeys';
 import { useRobotLink } from './hooks/useRobotLink';
 
 const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
@@ -44,7 +45,7 @@ export function App({ createApi = createRobotApi }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const api = useMemo(() => (token ? createApi(API_URL, token) : null), [token, createApi]);
   const { link, latencyMs, telemetry, error } = useRobotLink(api);
-  const { pending, outcome, run, report } = useCommands(api);
+  const { pending, outcome, run, report, busy } = useCommands(api);
   const [speed, setSpeed] = useState(40);
   const [steps, setSteps] = useState('2');
 
@@ -65,12 +66,21 @@ export function App({ createApi = createRobotApi }: Props) {
   const estop = stop.active;
   const engage = stop.engage;
 
-  const move = (m: Move) => {
+  // Aperçu 3D : ordre en cours d'envoi, position d'après les ordres acceptés, posture attendue.
+  const [order, setOrder] = useState<Order | null>(null);
+  const [placement, setPlacement] = useState<Placement>(ORIGIN);
+  const [expected, setExpected] = useState<Expected | null>(null);
+
+  const move = async (m: Move) => {
+    if (busy()) return;
     const count = Number(steps);
     if (!(Number.isInteger(count) && count >= 1)) {
       return report("Nombre de pas invalide. Saisir un entier d'au moins 1.");
     }
-    void run(MOVE_LABEL[m], (a) => {
+    const before = placement;
+    setOrder({ kind: 'move', move: m });
+    setPlacement(advance(before, m, count));
+    const ok = await run(MOVE_LABEL[m], (a) => {
       switch (m) {
         case 'forward':
           return a.walk('forward', count, speed);
@@ -82,11 +92,21 @@ export function App({ createApi = createRobotApi }: Props) {
           return a.turn('right', count, speed);
       }
     });
+    setOrder(null);
+    // Ordre refusé ou sans réponse : le modèle revient où il était.
+    if (ok !== true) setPlacement(before);
+    else setExpected({ posture: 'standing', since: shown });
   };
-  const pose = (p: Pose) =>
-    void run(p === 'sit' ? 'Assis' : 'Debout', (a) =>
+  const pose = async (p: Pose) => {
+    if (busy()) return;
+    setOrder({ kind: 'pose', pose: p });
+    const ok = await run(p === 'sit' ? 'Assis' : 'Debout', (a) =>
       p === 'sit' ? a.sit(speed) : a.stand(speed),
     );
+    setOrder(null);
+    if (ok === true) setExpected({ posture: p === 'sit' ? 'sitting' : 'standing', since: shown });
+  };
+  const [lettersEverywhere, setLettersEverywhere] = useState(false);
 
   // Assistant réseau et SSH.
   // Ouvert au départ : la saisie du jeton s'y trouve ; il se referme à l'ouverture de la session.
@@ -120,6 +140,12 @@ export function App({ createApi = createRobotApi }: Props) {
       : lost
         ? 'Liaison perdue : commandes fermées.'
         : undefined;
+  useMovementKeys({
+    enabled: gate === undefined,
+    onMove: (m) => void move(m),
+    lettersEverywhere,
+    scopeId: MOVE_CARD_ID,
+  });
   const problem = stop.message ?? error?.message ?? null;
   const connected = api !== null && link && telemetry?.connected === true;
 
@@ -160,14 +186,6 @@ export function App({ createApi = createRobotApi }: Props) {
               )}
             </dd>
           </div>
-          <div>
-            <dt>Batterie :</dt>
-            <dd>{formatMeasure(shown?.batteryVoltage, 'V')}</dd>
-          </div>
-          <div>
-            <dt>CPU :</dt>
-            <dd>{formatMeasure(shown?.cpuTemperatureCelsius, '°C')}</dd>
-          </div>
         </dl>
         <div className="actions">
           <button
@@ -177,7 +195,7 @@ export function App({ createApi = createRobotApi }: Props) {
             aria-controls="drawer"
             onClick={() => setDrawer((d) => !d)}
           >
-            <HelpIcon /> Aide SSH
+            <HelpIcon /> Aide
           </button>
           <EmergencyStop active={estop} onEngage={engage} onRequestRelease={stop.askRelease} />
         </div>
@@ -191,7 +209,13 @@ export function App({ createApi = createRobotApi }: Props) {
       )}
       <div className="layout">
         <main id="main" tabIndex={-1} className="studio">
-          <ModelPanel telemetry={shown} lost={lost} />
+          <ModelPanel
+            telemetry={shown}
+            lost={lost}
+            order={order}
+            placement={placement}
+            expected={expected}
+          />
           <div className="col col-left">
             <TelemetryPanel telemetry={shown} />
             <MovementPanel
@@ -199,16 +223,18 @@ export function App({ createApi = createRobotApi }: Props) {
               gate={gate}
               speed={speed}
               steps={steps}
+              active={order?.kind === 'move' ? order.move : null}
+              lettersEverywhere={lettersEverywhere}
+              onLettersEverywhere={setLettersEverywhere}
               onSpeed={setSpeed}
               onSteps={setSteps}
-              onMove={move}
-              onPose={pose}
+              onMove={(m) => void move(m)}
+              onPose={(p) => void pose(p)}
               onStop={engage}
             />
           </div>
-          <div className="col col-right" hidden={drawer}>
-            <CameraPanel url={cameraUrl(connection)} />
-            <ServoPanel />
+          <div className={`col col-right${connected ? ' wide' : ''}`} hidden={drawer}>
+            <CameraPanel url={cameraUrl(connection)} large={connected} />
           </div>
           <div className="toasts">
             <p className="toast" role="status">
@@ -226,7 +252,7 @@ export function App({ createApi = createRobotApi }: Props) {
           </div>
         </main>
         {drawer && (
-          <NetworkDrawer
+          <HelpDrawer
             link={linkKind}
             apiUrl={API_URL}
             connection={connection}

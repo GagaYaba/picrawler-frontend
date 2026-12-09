@@ -5,7 +5,7 @@
 export type Offset = { x: number; y: number };
 export type CardLayout = Offset & { collapsed: boolean };
 
-const KEY = 'piwee.layout';
+const KEY = 'piwee.layout.v2';
 export const DEFAULT_LAYOUT: CardLayout = { x: 0, y: 0, collapsed: false };
 
 type Stored = Record<string, Partial<CardLayout>>;

@@ -40,9 +40,9 @@ describe('layout', () => {
     expect(loadLayout('cam')).toEqual({ x: 1, y: 2, collapsed: false });
   });
   it('ignores a damaged store', () => {
-    localStorage.setItem('piwee.layout', '{oops');
+    localStorage.setItem('piwee.layout.v2', '{oops');
     expect(loadLayout('tele')).toEqual(DEFAULT_LAYOUT);
-    localStorage.setItem('piwee.layout', JSON.stringify({ tele: { x: 'a', collapsed: 'yes' } }));
+    localStorage.setItem('piwee.layout.v2', JSON.stringify({ tele: { x: 'a', collapsed: 'yes' } }));
     expect(loadLayout('tele')).toEqual(DEFAULT_LAYOUT);
   });
 });

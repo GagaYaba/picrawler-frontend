@@ -65,7 +65,7 @@ export function SceneView({ snapshot, onUnavailable, onServos }: Props) {
         ref={canvas}
         tabIndex={0}
         role="img"
-        aria-label="Modèle 3D du robot simulé, faire glisser ou utiliser les flèches du clavier pour tourner autour"
+        aria-label="Modèle 3D du robot, faire glisser ou utiliser les flèches du clavier pour tourner autour"
         onKeyDown={onKeyDown}
       />
       {loading && <p className="note stage-msg">Chargement du modèle 3D…</p>}

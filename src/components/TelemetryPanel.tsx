@@ -1,9 +1,9 @@
-import type { Telemetry } from '../api/robotApi';
+import type { Posture, Telemetry } from '../api/robotApi';
 import { ABSENT, formatMeasure } from '../domain/format';
 import { batteryLevel, LEVEL_LABEL, temperatureLevel, type Level } from '../domain/levels';
 import { LIMITS } from '../domain/limits';
 import { FloatingCard } from './FloatingCard';
-import { BatteryIcon, SignalIcon, ThermometerIcon } from './icons';
+import { BatteryIcon, RobotIcon, ThermometerIcon } from './icons';
 
 const Gauge = ({ level }: { level: Level | null }) =>
   level === null ? null : (
@@ -12,21 +12,26 @@ const Gauge = ({ level }: { level: Level | null }) =>
     </small>
   );
 
-/** Barre fine : proportion du seuil d'alerte provisoire ; vide quand il n'y a pas de mesure. */
-const Bar = ({ ratio }: { ratio: number | null }) => (
+/** Barre fine : proportion du seuil d'alerte provisoire ; absente sans mesure. */
+const Bar = ({ ratio }: { ratio: number }) => (
   <span className="bar" aria-hidden="true">
-    {ratio !== null && (
-      <i style={{ width: `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%` }} />
-    )}
+    <i style={{ width: `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%` }} />
   </span>
 );
+
+const POSTURE_TEXT: Record<Posture, string> = {
+  standing: 'debout',
+  sitting: 'assise',
+  moving: 'en mouvement',
+};
 
 type Props = { telemetry: Telemetry | null };
 
 /**
  * Télémétrie lue sur le robot. Mesure absente (aucune session, liaison perdue, valeur `null`) :
- * « — ». Le signal Wi-Fi n'a aucune source dans le contrat v1 : « non mesuré ». La barre de
- * température est la part du seuil d'alerte provisoire ; aucune échelle n'existe pour la batterie.
+ * « — ». La barre de température est la part du seuil d'alerte provisoire ; aucune échelle
+ * n'existe pour la batterie. Le signal Wi-Fi et les servomoteurs n'ont aucune source dans le
+ * contrat v1 : ils ne sont pas affichés.
  */
 export function TelemetryPanel({ telemetry }: Props) {
   const battery = telemetry?.batteryVoltage ?? null;
@@ -39,7 +44,6 @@ export function TelemetryPanel({ telemetry }: Props) {
           <div>
             <span className="name">Batterie :</span> <b>{formatMeasure(battery, 'V')}</b>
             <Gauge level={batteryLevel(battery)} />
-            <Bar ratio={null} />
           </div>
         </li>
         <li>
@@ -47,15 +51,14 @@ export function TelemetryPanel({ telemetry }: Props) {
           <div>
             <span className="name">Temp. CPU :</span> <b>{formatMeasure(cpu, '°C')}</b>
             <Gauge level={temperatureLevel(cpu)} />
-            <Bar ratio={cpu === null ? null : cpu / LIMITS.tempMaxC} />
+            {cpu !== null && <Bar ratio={cpu / LIMITS.tempMaxC} />}
           </div>
         </li>
         <li>
-          <SignalIcon />
+          <RobotIcon />
           <div>
-            <span className="name">Signal :</span> <b>{ABSENT}</b>
-            <small className="level">non mesuré</small>
-            <Bar ratio={null} />
+            <span className="name">Posture :</span>{' '}
+            <b>{telemetry ? POSTURE_TEXT[telemetry.posture] : ABSENT}</b>
           </div>
         </li>
       </ul>

@@ -1,15 +1,12 @@
 import { LIMITS } from '../domain/limits';
+import type { Move } from '../domain/preview';
 import { FloatingCard } from './FloatingCard';
 
-export type Move = 'forward' | 'backward' | 'left' | 'right';
+export type { Move };
 export type Pose = 'sit' | 'stand';
 
-const ARROWS: Record<string, Move> = {
-  ArrowUp: 'forward',
-  ArrowDown: 'backward',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-};
+/** Identifiant de la carte : portée des raccourcis Z Q S D. */
+export const MOVE_CARD_ID = 'move-card';
 
 type Props = {
   disabled: boolean;
@@ -17,6 +14,11 @@ type Props = {
   gate?: string;
   speed: number;
   steps: string;
+  /** Ordre de déplacement en cours d'envoi, mis en évidence sur le pavé. */
+  active: Move | null;
+  /** Z Q S D agissent dans toute la page (désactivé : seulement avec le focus dans cette carte). */
+  lettersEverywhere: boolean;
+  onLettersEverywhere: (v: boolean) => void;
   onSpeed: (v: number) => void;
   onSteps: (v: string) => void;
   onMove: (m: Move) => void;
@@ -37,30 +39,29 @@ const RIGHT = 'M18 12L7 5v14z';
 
 /**
  * Commandes de déplacement : pavé circulaire (anneau de 4 secteurs et bouton Stop central),
- * vitesse de 20 à 70, poses. Ce sont des boutons : clic, Entrée ou Espace ; les flèches du
- * clavier commandent la marche quand un secteur a le focus. Aucun raccourci à une seule lettre.
+ * vitesse de 20 à 70, poses. Ce sont des boutons : clic, Entrée ou Espace. Le clavier (flèches,
+ * Z Q S D) est géré par `useMovementKeys` ; les lettres sont réservées à cette carte, sauf choix
+ * contraire de l'utilisatrice (case « toute la page »).
  */
 export function MovementPanel(p: Props) {
   const sector = (m: Move, label: string, d: string) => (
     <button
       type="button"
-      className={`sector s-${m}`}
+      className={`sector s-${m}${p.active === m ? ' on' : ''}`}
       aria-label={label}
       disabled={p.disabled}
       onClick={() => p.onMove(m)}
-      onKeyDown={(e) => {
-        const k = ARROWS[e.key];
-        if (k && !p.disabled) {
-          e.preventDefault();
-          p.onMove(k);
-        }
-      }}
     >
       <Arrow d={d} />
     </button>
   );
   return (
-    <FloatingCard id="move" title="Commandes de déplacement" className="p-move">
+    <FloatingCard
+      id="move"
+      domId={MOVE_CARD_ID}
+      title="Commandes de déplacement"
+      className="p-move"
+    >
       {p.disabled && p.gate && (
         <p className="gate" role="status">
           {p.gate}
@@ -124,6 +125,18 @@ export function MovementPanel(p: Props) {
           onChange={(e) => p.onSteps(e.target.value)}
         />
       </div>
+      <p className="note keys">
+        Clavier : flèches, ou Z (avancer), S (reculer), Q (gauche), D (droite). Échap : arrêt
+        d&apos;urgence.
+      </p>
+      <label className="inline check">
+        <input
+          type="checkbox"
+          checked={p.lettersEverywhere}
+          onChange={(e) => p.onLettersEverywhere(e.target.checked)}
+        />{' '}
+        Z Q S D dans toute la page
+      </label>
       <div className="inline" role="group" aria-label="Posture">
         <span className="name">Posture :</span>
         <div className="seg">

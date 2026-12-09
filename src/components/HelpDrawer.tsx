@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isName, isPort, sshCommands, type Connection } from '../domain/connection';
-import { AlertIcon, CloseIcon, DownloadIcon, RestartIcon } from './icons';
+import { LIMITS } from '../domain/limits';
+import { AlertIcon, CloseIcon } from './icons';
 
 export type TestResult = { ok: boolean; text: string } | null;
 export type LinkKind = 'none' | 'connecting' | 'ok' | 'lost';
@@ -14,8 +15,6 @@ function apiPort(url: string): string {
     return '—';
   }
 }
-
-const SHELLS = ['PowerShell', 'CMD', 'Bash'] as const;
 
 type Props = {
   link: LinkKind;
@@ -70,44 +69,6 @@ function CopyLine({
   );
 }
 
-/** Action de maintenance en deux temps. L'étape finale n'a aucune route dans le contrat v1. */
-function TwoStep({
-  label,
-  confirmLabel,
-  icon,
-}: {
-  label: string;
-  confirmLabel: string;
-  icon: React.ReactNode;
-}) {
-  const [step, setStep] = useState<1 | 2>(1);
-  return (
-    <div className="twostep">
-      {step === 1 ? (
-        <button type="button" className="btn wide" onClick={() => setStep(2)}>
-          {icon}
-          {label}
-        </button>
-      ) : (
-        <div className="confirm-inline" role="group" aria-label={`Confirmer : ${label}`}>
-          <p>Confirmer ? Cette action ne se défait pas.</p>
-          <div className="row">
-            <button type="button" className="btn" onClick={() => setStep(1)}>
-              Annuler
-            </button>
-            <button type="button" className="btn primary" disabled aria-describedby="na-note">
-              {confirmLabel}
-            </button>
-          </div>
-          <p id="na-note" className="note">
-            Non disponible dans l&apos;API v1.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 const LINK_TEXT: Record<LinkKind, string> = {
   none: 'Aucune session : le robot n’est pas interrogé.',
   connecting: 'Connexion au robot en cours.',
@@ -115,13 +76,33 @@ const LINK_TEXT: Record<LinkKind, string> = {
   lost: 'Le robot s’est immobilisé en position ASSISE par sécurité.',
 };
 
+/** Touches de pilotage : voir `useMovementKeys`. */
+const KEYS: [string, string][] = [
+  ['Flèches', 'avancer, reculer, tourner à gauche ou à droite (partout dans la page)'],
+  ['Z · S · Q · D', 'avancer, reculer, gauche, droite (focus dans les commandes de déplacement)'],
+  ['Échap', "arrêt d'urgence ; il ne se relâche jamais par une touche"],
+];
+
+/** Problèmes courants et geste à faire ; les messages viennent de `ERROR_MESSAGES`. */
+const TROUBLE: [string, string][] = [
+  ['Jeton refusé (401)', 'Ressaisir le jeton dans « Session ». Il n’est jamais enregistré.'],
+  ["Arrêt d'urgence (409)", "Relâcher l'arrêt d'urgence (bouton « Relâcher… »), puis recommander."],
+  ['Vitesse refusée (422)', `Choisir une vitesse de ${LIMITS.speedMin} à ${LIMITS.speedMax}.`],
+  [
+    'Liaison perdue',
+    'Le robot s’assoit seul quand la pulsation s’arrête. Vérifier le Wi-Fi et l’API, puis rouvrir la session.',
+  ],
+  [
+    'Caméra indisponible',
+    'Ouvrir le tunnel SSH ci-dessous dans un terminal, le laisser ouvert, puis « Réessayer ».',
+  ],
+];
+
 /**
- * Assistant réseau et SSH : état de la liaison, diagnostic en trois lignes, commandes
- * documentées dans le README et maintenance. Aucun mot de passe n'est demandé ni enregistré.
+ * Aide : état de la liaison, connexion au robot (test, commandes SSH du README), touches et
+ * dépannage. Aucun mot de passe n'est demandé ni enregistré.
  */
-export function NetworkDrawer(p: Props) {
-  const [wifi, setWifi] = useState(false);
-  const [shell, setShell] = useState<(typeof SHELLS)[number]>('PowerShell');
+export function HelpDrawer(p: Props) {
   const [testing, setTesting] = useState(false);
   const c = p.connection;
   const cmd = sshCommands(c);
@@ -132,14 +113,9 @@ export function NetworkDrawer(p: Props) {
     <aside id="drawer" className="drawer" aria-labelledby="drawer-h">
       <div className="drawer-top">
         <h2 id="drawer-h" className="card-h">
-          Assistant réseau &amp; SSH
+          Aide
         </h2>
-        <button
-          type="button"
-          className="iconbtn"
-          onClick={p.onClose}
-          aria-label="Fermer l'assistant"
-        >
+        <button type="button" className="iconbtn" onClick={p.onClose} aria-label="Fermer l'aide">
           <CloseIcon />
         </button>
       </div>
@@ -164,18 +140,35 @@ export function NetworkDrawer(p: Props) {
         )}
       </p>
 
+      <section aria-labelledby="keys-h">
+        <h3 id="keys-h">Touches</h3>
+        <dl className="keylist">
+          {KEYS.map(([k, d]) => (
+            <div key={k}>
+              <dt>
+                <kbd>{k}</kbd>
+              </dt>
+              <dd>{d}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-labelledby="help-h">
+        <h3 id="help-h">En cas de problème</h3>
+        <dl className="keylist">
+          {TROUBLE.map(([k, d]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{d}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       <section aria-labelledby="diag-h">
-        <h3 id="diag-h">Diagnostic réseau</h3>
-        <ol className="diag">
-          <li>
-            <label>
-              <input type="checkbox" checked={wifi} onChange={(e) => setWifi(e.target.checked)} />{' '}
-              Wi-Fi PC : sur le même réseau que le robot
-            </label>
-            <small>
-              {wifi ? '✓ Confirmé par l’utilisatrice' : 'Non vérifiable par le navigateur'}
-            </small>
-          </li>
+        <h3 id="diag-h">Connexion au robot</h3>
+        <ul className="diag">
           <li>
             <label htmlFor="host">Hôte du robot</label>
             <input
@@ -199,7 +192,7 @@ export function NetworkDrawer(p: Props) {
           <li>
             <span className="name">Port API :</span> <b>{apiPort(p.apiUrl)}</b>
           </li>
-        </ol>
+        </ul>
         <button
           type="button"
           className="btn"
@@ -219,33 +212,7 @@ export function NetworkDrawer(p: Props) {
 
       <section aria-labelledby="ssh-h">
         <h3 id="ssh-h">Commandes SSH</h3>
-        <div role="tablist" aria-label="Terminal" className="tabs2">
-          {SHELLS.map((s) => (
-            <button
-              key={s}
-              role="tab"
-              type="button"
-              id={`tab-${s}`}
-              aria-selected={shell === s}
-              aria-controls="shell-panel"
-              tabIndex={shell === s ? 0 : -1}
-              className="tab"
-              onClick={() => setShell(s)}
-              onKeyDown={(e) => {
-                const i = SHELLS.indexOf(shell);
-                const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
-                if (n === null) return;
-                e.preventDefault();
-                const next = SHELLS[(n + SHELLS.length) % SHELLS.length];
-                setShell(next);
-                document.getElementById(`tab-${next}`)?.focus();
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-        <div id="shell-panel" role="tabpanel" aria-labelledby={`tab-${shell}`}>
+        <div>
           <CopyLine
             label="Connexion SSH"
             command={cmd.connect}
@@ -265,24 +232,9 @@ export function NetworkDrawer(p: Props) {
             command={cmd.tunnel}
             hint="Saisir l’hôte, l’utilisateur et les ports"
           />
-          <p className="note">La commande est la même dans les trois terminaux.</p>
+          <p className="note">Mêmes commandes sous PowerShell, CMD et Bash (client OpenSSH).</p>
         </div>
         <p className="note">Aucun mot de passe n&apos;est enregistré.</p>
-      </section>
-
-      <section aria-labelledby="maint-h">
-        <h3 id="maint-h">Maintenance sécurisée</h3>
-        <p className="note">Confirmation en 2 temps. Validation explicite en deux étapes.</p>
-        <TwoStep
-          label="Redémarrer le robot"
-          confirmLabel="Confirmer le redémarrage"
-          icon={<RestartIcon />}
-        />
-        <TwoStep
-          label="Mettre à jour le logiciel"
-          confirmLabel="Confirmer la mise à jour"
-          icon={<DownloadIcon />}
-        />
       </section>
     </aside>
   );

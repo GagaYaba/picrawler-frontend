@@ -20,6 +20,8 @@ type Props = {
   id: string;
   title: string;
   className?: string;
+  /** Attribut `id` de la carte, pour la cibler (portée d'un raccourci par exemple). */
+  domId?: string;
   children: React.ReactNode;
 };
 
@@ -51,7 +53,7 @@ const Chevron = ({ up }: { up: boolean }) => (
  * clavier (poignée ciblée : flèches, Maj pour de grands pas, Début pour replacer). Aucune touche
  * de caractère, et jamais Échap, réservé à l'arrêt d'urgence. La carte reste dans la vue.
  */
-export function FloatingCard({ id, title, className = '', children }: Props) {
+export function FloatingCard({ id, title, className = '', domId, children }: Props) {
   const uid = useId();
   const headId = `${uid}-h`;
   const bodyId = `${uid}-b`;
@@ -82,7 +84,8 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
     const zone = el?.closest('.studio');
     if (!el || !zone || typeof ResizeObserver === 'undefined') return;
     const fit = () => {
-      if (drag.current) return;
+      // Carte masquée (colonne cachée) : aucune mise en page à mesurer, on ne touche à rien.
+      if (drag.current || el.offsetWidth === 0 || el.offsetHeight === 0) return;
       const cur = current.current;
       const next = clampOffset(
         { x: cur.x, y: cur.y },
@@ -182,6 +185,7 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
   return (
     <section
       ref={ref}
+      id={domId}
       className={`card ${className}${dragging ? ' dragging' : ''}`}
       aria-labelledby={headId}
       style={{ transform: `translate(${layout.x}px, ${layout.y}px)` }}
