@@ -31,7 +31,7 @@ export function saveLayout(id: string, layout: CardLayout): void {
   }
 }
 
-type Box = { left: number; top: number; right: number; bottom: number };
+export type Box = { left: number; top: number; right: number; bottom: number };
 
 /**
  * Garde la carte entièrement dans la zone. `natural` est le cadre de la carte sans décalage ;

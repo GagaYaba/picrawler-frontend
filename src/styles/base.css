@@ -281,8 +281,6 @@ header.top {
   background: linear-gradient(#fafafa, #ececec);
 }
 .stage-3d canvas {
-  /* Rendu en gris pour l'instant : le modèle lui-même n'est pas modifié. */
-  filter: grayscale(1);
   position: absolute;
   inset: 0;
   width: 100%;
@@ -294,6 +292,10 @@ header.top {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
+}
+/* Surcouche de repères de l'ancienne scène (trait de renvoi, étiquettes de pattes) : masquée. */
+.stage-3d .ov {
+  display: none;
 }
 .focusframe {
   display: none;
@@ -426,8 +428,12 @@ header.top {
 }
 .card {
   position: relative;
+  will-change: transform;
+  /* Les déplacements au clavier et le « replacer » glissent ; le glissé à la souris, non. */
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
 .card.dragging {
+  transition: none;
   z-index: 5;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
   user-select: none;

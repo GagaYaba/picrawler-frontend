@@ -1,5 +1,12 @@
 import { useCallback, useId, useRef, useState } from 'react';
-import { clampOffset, loadLayout, saveLayout, type CardLayout } from '../domain/layout';
+import {
+  clampOffset,
+  loadLayout,
+  saveLayout,
+  type Box,
+  type CardLayout,
+  type Offset,
+} from '../domain/layout';
 
 const STEP = 16;
 const BIG_STEP = 64;
@@ -45,32 +52,43 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
   const headId = `${uid}-h`;
   const bodyId = `${uid}-b`;
   const ref = useRef<HTMLElement>(null);
-  const drag = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null);
+  const drag = useRef<{
+    px: number;
+    py: number;
+    ox: number;
+    oy: number;
+    x: number;
+    y: number;
+    /** Cadres mesurés une fois au début du glissé : aucune lecture de mise en page ensuite. */
+    natural: Box;
+    zone: Box | null;
+  } | null>(null);
+  const frame = useRef(0);
   const [layout, setLayout] = useState<CardLayout>(() => loadLayout(id));
   const [dragging, setDragging] = useState(false);
 
+  /** Garde la carte dans la zone, en comparant son cadre sans décalage à celui de la zone. */
+  const clamp = useCallback((x: number, y: number, from: Offset) => {
+    const el = ref.current;
+    const zone = el?.closest('.studio');
+    if (!el || !zone) return { x, y };
+    const r = el.getBoundingClientRect();
+    const natural = {
+      left: r.left - from.x,
+      top: r.top - from.y,
+      right: r.right - from.x,
+      bottom: r.bottom - from.y,
+    };
+    return clampOffset({ x, y }, natural, zone.getBoundingClientRect());
+  }, []);
+
   const place = useCallback(
-    (x: number, y: number, collapsed: boolean, persist: boolean) => {
-      const el = ref.current;
-      const zone = el?.closest('.studio');
-      let next = { x, y };
-      if (el && zone) {
-        const r = el.getBoundingClientRect();
-        // Cadre sans décalage : le cadre mesuré moins le décalage affiché.
-        const cur = layout;
-        const natural = {
-          left: r.left - cur.x,
-          top: r.top - cur.y,
-          right: r.right - cur.x,
-          bottom: r.bottom - cur.y,
-        };
-        next = clampOffset(next, natural, zone.getBoundingClientRect());
-      }
-      const value = { ...next, collapsed };
-      setLayout(value);
-      if (persist) saveLayout(id, value);
+    (x: number, y: number, collapsed: boolean) => {
+      const next = { ...clamp(x, y, layout), collapsed };
+      setLayout(next);
+      saveLayout(id, next);
     },
-    [id, layout],
+    [id, layout, clamp],
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -83,28 +101,64 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
     };
     if (e.key === 'Home') {
       e.preventDefault();
-      place(0, 0, layout.collapsed, true);
+      place(0, 0, layout.collapsed);
     } else if (d[e.key]) {
       e.preventDefault();
-      place(layout.x + d[e.key][0], layout.y + d[e.key][1], layout.collapsed, true);
+      place(layout.x + d[e.key][0], layout.y + d[e.key][1], layout.collapsed);
     }
   };
 
+  // Glissé : la carte suit le pointeur directement dans le DOM (une écriture par image, sans
+  // nouveau rendu React) ; l'état et le stockage ne sont mis à jour qu'au relâchement.
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
-    drag.current = { px: e.clientX, py: e.clientY, ox: layout.x, oy: layout.y };
+    const el = ref.current;
+    const r = el?.getBoundingClientRect();
+    const zone = el?.closest('.studio')?.getBoundingClientRect() ?? null;
+    drag.current = {
+      px: e.clientX,
+      py: e.clientY,
+      ox: layout.x,
+      oy: layout.y,
+      x: layout.x,
+      y: layout.y,
+      natural: r
+        ? {
+            left: r.left - layout.x,
+            top: r.top - layout.y,
+            right: r.right - layout.x,
+            bottom: r.bottom - layout.y,
+          }
+        : { left: 0, top: 0, right: 0, bottom: 0 },
+      zone,
+    };
     e.currentTarget.setPointerCapture?.(e.pointerId);
     setDragging(true);
   };
+  const paint = () => {
+    frame.current = 0;
+    const d = drag.current;
+    if (d && ref.current) ref.current.style.transform = `translate(${d.x}px, ${d.y}px)`;
+  };
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
-    if (d) place(d.ox + e.clientX - d.px, d.oy + e.clientY - d.py, layout.collapsed, false);
+    if (!d) return;
+    const raw = { x: d.ox + e.clientX - d.px, y: d.oy + e.clientY - d.py };
+    const next = d.zone ? clampOffset(raw, d.natural, d.zone) : raw;
+    d.x = next.x;
+    d.y = next.y;
+    if (!frame.current) frame.current = requestAnimationFrame(paint);
   };
   const endDrag = () => {
-    if (!drag.current) return;
+    const d = drag.current;
+    if (!d) return;
     drag.current = null;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
     setDragging(false);
-    saveLayout(id, layout);
+    const next = { x: d.x, y: d.y, collapsed: layout.collapsed };
+    setLayout(next);
+    saveLayout(id, next);
   };
 
   return (
@@ -139,7 +193,7 @@ export function FloatingCard({ id, title, className = '', children }: Props) {
             aria-controls={bodyId}
             aria-label={`${layout.collapsed ? 'Développer' : 'Réduire'} la fenêtre ${title}`}
             title={layout.collapsed ? 'Développer' : 'Réduire'}
-            onClick={() => place(layout.x, layout.y, !layout.collapsed, true)}
+            onClick={() => place(layout.x, layout.y, !layout.collapsed)}
           >
             <Chevron up={!layout.collapsed} />
           </button>
