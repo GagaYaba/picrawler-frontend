@@ -47,7 +47,7 @@ L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (j
 
 ## Pilotage au clavier et aperçu 3D
 
-- Flèches : avancer, reculer, tourner à gauche ou à droite, partout dans la page sauf dans un champ, un curseur ou la vue 3D (où elles tournent la caméra).
+- Flèches : avancer, reculer, tourner à gauche ou à droite, partout dans la page sauf dans un champ, un curseur ou la vue 3D (où elles tournent la caméra). Une pression envoie un seul ordre ; la répétition automatique du clavier est ignorée, et un nouvel ordre n'est envoyé que lorsque le précédent est terminé.
 - Pas de lettre : une touche de caractère seule se déclenche par erreur en tapant et gêne la commande vocale.
 - Échap : arrêt d'urgence, jamais lu comme une commande de déplacement.
 - Pendant l'envoi d'un ordre, le modèle 3D le rejoue (marche, rotation, debout, assis). C'est un aperçu : le contrat v1 ne renvoie aucune position, le modèle avance donc d'après les ordres que le robot a acceptés, de façon indicative, et revient en place si l'ordre est refusé. La vue le dit (« aperçu », « position indicative »). La posture réelle vient de la télémétrie.

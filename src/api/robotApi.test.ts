@@ -83,30 +83,27 @@ describe('routes et corps du contrat v1', () => {
       id: 'mv-0001',
       type: 'walk',
       direction: 'forward',
-      steps: 3,
       speed: 40,
       requestedAt: '2026-12-10T09:30:00+01:00',
     };
     const f = reply(201, movement);
-    await expect(make(f).walk('forward', 3, 40)).resolves.toEqual(movement);
+    await expect(make(f).walk('forward', 40)).resolves.toEqual(movement);
     const [url, init] = firstCall(f);
     expect(url).toBe('http://robot/v1/movements');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({
       type: 'walk',
       direction: 'forward',
-      steps: 3,
       speed: 40,
     });
   });
 
   it('turn : POST /v1/movements avec type turn', async () => {
     const f = reply(201, { id: 'mv-2' });
-    await make(f).turn('left', 2, 40);
+    await make(f).turn('left', 40);
     expect(JSON.parse(firstCall(f)[1].body as string)).toEqual({
       type: 'turn',
       direction: 'left',
-      steps: 2,
       speed: 40,
     });
   });
@@ -206,7 +203,7 @@ describe('POST /v1/movements : jamais rejoué', () => {
   it('un seul appel après une erreur 500', async () => {
     const f = reply(500, problem('about:blank', 500), 'application/problem+json');
     const err = await make(f)
-      .walk('forward', 3, 40)
+      .walk('forward', 40)
       .catch((e: unknown) => e);
     expect(f).toHaveBeenCalledTimes(1);
     expect((err as ApiError).message).toContain('peut-être été exécuté');
@@ -217,7 +214,7 @@ describe('POST /v1/movements : jamais rejoué', () => {
       throw new TypeError('fail');
     });
     const err = await createRobotApi('http://r', 'j', f as unknown as typeof fetch)
-      .turn('left', 1, 40)
+      .turn('left', 40)
       .catch((e: unknown) => e);
     expect(f).toHaveBeenCalledTimes(1);
     expect((err as ApiError).kind).toBe('network');
@@ -227,7 +224,7 @@ describe('POST /v1/movements : jamais rejoué', () => {
   it("un refus net n'ajoute pas l'avertissement (rien n'a bougé)", async () => {
     const f = reply(409, problem('emergency-stop-active', 409), 'application/problem+json');
     const err = await make(f)
-      .walk('forward', 1, 40)
+      .walk('forward', 40)
       .catch((e: unknown) => e);
     expect(f).toHaveBeenCalledTimes(1);
     expect((err as ApiError).message).toBe(ERROR_MESSAGES.estop);

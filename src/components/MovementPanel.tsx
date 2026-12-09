@@ -8,11 +8,9 @@ type Props = {
   /** Raison de la fermeture des commandes, annoncée aux lecteurs d'écran. */
   gate?: string;
   speed: number;
-  steps: string;
   /** Ordre de déplacement en cours d'envoi, mis en évidence sur le pavé. */
   active: Move | null;
   onSpeed: (v: number) => void;
-  onSteps: (v: string) => void;
   onMove: (m: Move) => void;
   onPose: (p: Pose) => void;
   /** Le seul arrêt du contrat est l'arrêt d'urgence. */
@@ -99,20 +97,9 @@ export function MovementPanel(p: Props) {
         disabled={p.disabled}
         onChange={(e) => p.onSpeed(Number(e.target.value))}
       />
-      <div className="inline">
-        <label htmlFor="steps">Pas :</label>
-        <input
-          id="steps"
-          type="number"
-          min={1}
-          step={1}
-          value={p.steps}
-          aria-label="Nombre de pas"
-          onChange={(e) => p.onSteps(e.target.value)}
-        />
-      </div>
       <p className="note keys">
-        Clavier : flèches pour avancer, reculer et tourner. Échap : arrêt d&apos;urgence.
+        Clavier : une pression sur une flèche envoie un seul ordre (maintenir ne le répète pas).
+        Échap : arrêt d&apos;urgence.
       </p>
       <div className="inline" role="group" aria-label="Posture">
         <span className="name">Posture :</span>

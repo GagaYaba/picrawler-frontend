@@ -7,6 +7,7 @@ import type { Snapshot } from '../scene/robotState';
  * qu'à l'animation ; elles ne sont affichées ni citées nulle part.
  */
 // [À MESURER] longueur d'un pas et angle d'une rotation d'un pas : valeurs d'animation provisoires.
+// Un ordre fait faire un seul pas (ou une seule rotation) au modèle.
 const STEP_ANIMATION_CM = 7;
 const TURN_ANIMATION_DEG = 15;
 /** Le modèle reste dans la vue. */
@@ -24,13 +25,13 @@ export type Expected = { posture: 'standing' | 'sitting'; since: unknown };
 
 const clamp = (v: number) => Math.max(-LIMIT_CM, Math.min(LIMIT_CM, v));
 
-/** Position du modèle après un ordre accepté. */
-export function advance(from: Placement, move: Move, steps: number): Placement {
+/** Position du modèle après un ordre accepté : un pas. */
+export function advance(from: Placement, move: Move): Placement {
   if (move === 'left' || move === 'right') {
     const sign = move === 'left' ? 1 : -1;
-    return { ...from, headingDeg: (from.headingDeg + sign * TURN_ANIMATION_DEG * steps) % 360 };
+    return { ...from, headingDeg: (from.headingDeg + sign * TURN_ANIMATION_DEG) % 360 };
   }
-  const d = (move === 'forward' ? 1 : -1) * STEP_ANIMATION_CM * steps;
+  const d = (move === 'forward' ? 1 : -1) * STEP_ANIMATION_CM;
   const a = (from.headingDeg * Math.PI) / 180;
   return {
     ...from,

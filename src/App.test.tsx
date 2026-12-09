@@ -225,23 +225,21 @@ describe('commands', () => {
     expect(slider).toHaveAttribute('max', '70');
   });
 
-  it('send posture, walk and turn with the chosen speed and steps', async () => {
+  it('send posture, walk and turn with the chosen speed', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);
     await user.click(screen.getByRole('button', { name: 'Debout' }));
     await waitFor(() => expect(api.stand).toHaveBeenCalledWith(40));
     await user.click(screen.getByRole('button', { name: 'Assis' }));
     await waitFor(() => expect(api.sit).toHaveBeenCalledWith(40));
-    await user.clear(screen.getByLabelText('Nombre de pas'));
-    await user.type(screen.getByLabelText('Nombre de pas'), '3');
     await user.click(screen.getByRole('button', { name: 'Avancer' }));
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 3, 40));
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 40));
     await user.click(screen.getByRole('button', { name: 'Reculer' }));
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 3, 40));
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 40));
     await user.click(screen.getByRole('button', { name: 'Gauche' }));
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 3, 40));
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 40));
     await user.click(screen.getByRole('button', { name: 'Droite' }));
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 3, 40));
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 40));
     expect(await screen.findByText('Tourner à droite : effectué.')).toBeInTheDocument();
   });
 
@@ -250,17 +248,7 @@ describe('commands', () => {
     const { user } = await openSession(api);
     screen.getByRole('button', { name: 'Avancer' }).focus();
     await user.keyboard('{ArrowLeft}');
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 2, 40));
-  });
-
-  it('refuse an invalid step count without calling the robot', async () => {
-    const api = fakeApi();
-    const { user } = await openSession(api);
-    await user.clear(screen.getByLabelText('Nombre de pas'));
-    await user.type(screen.getByLabelText('Nombre de pas'), '0');
-    await user.click(screen.getByRole('button', { name: 'Avancer' }));
-    expect(await screen.findByText(/Nombre de pas invalide/)).toBeInTheDocument();
-    expect(api.walk).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 40));
   });
 
   it.each([
@@ -557,21 +545,50 @@ describe('keyboard and 3D preview', () => {
     const api = fakeApi();
     const { user } = await openSession(api);
     await user.keyboard('{ArrowUp}');
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 2, 40));
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 40));
     await user.keyboard('{ArrowDown}');
-    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 2, 40));
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 40));
     await user.keyboard('{ArrowLeft}');
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 2, 40));
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('left', 40));
     await user.keyboard('{ArrowRight}');
-    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 2, 40));
+    await waitFor(() => expect(api.turn).toHaveBeenCalledWith('right', 40));
   });
 
-  it('ignores the arrow keys in a field, so the step count can be edited', async () => {
+  it('has no step field: each order is a single step', () => {
+    noApp();
+    expect(screen.queryByLabelText('Nombre de pas')).not.toBeInTheDocument();
+  });
+
+  it('ignores the arrow keys in the speed slider', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);
-    screen.getByLabelText('Nombre de pas').focus();
+    screen.getByRole('slider').focus();
     await user.keyboard('{ArrowUp}');
     expect(api.walk).not.toHaveBeenCalled();
+  });
+
+  it('sends one order per key press: auto-repeat is ignored and nothing queues up', async () => {
+    let release: () => void = () => {};
+    const api = fakeApi({
+      walk: vi.fn(() => new Promise((res) => (release = () => res({ id: 'mv-1' })))),
+    });
+    const { user } = await openSession(api);
+    const down = (repeat: boolean) => fireEvent.keyDown(document.body, { key: 'ArrowUp', repeat });
+    down(false);
+    await waitFor(() => expect(api.walk).toHaveBeenCalledTimes(1));
+    // Maintenue : répétitions automatiques, puis nouvelles pressions pendant l'envoi.
+    down(true);
+    down(true);
+    down(false);
+    down(false);
+    expect(api.walk).toHaveBeenCalledTimes(1);
+    release();
+    await screen.findByText('Avancer : effectué.');
+    down(true);
+    expect(api.walk).toHaveBeenCalledTimes(1);
+    down(false);
+    await waitFor(() => expect(api.walk).toHaveBeenCalledTimes(2));
+    void user;
   });
 
   it('has no letter shortcut: Z Q S D do nothing, anywhere', async () => {

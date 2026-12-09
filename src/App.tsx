@@ -120,10 +120,8 @@ export function App({ createApi = createRobotApi }: Props) {
               disabled={gate !== undefined}
               gate={gate}
               speed={drive.speed}
-              steps={drive.steps}
               active={drive.order?.kind === 'move' ? drive.order.move : null}
               onSpeed={drive.setSpeed}
-              onSteps={drive.setSteps}
               onMove={(m) => void drive.move(m)}
               onPose={(p) => void drive.pose(p)}
               onStop={stop.engage}
