@@ -22,14 +22,13 @@ const MOVE_LABEL: Record<Move, string> = {
 export { SPEED };
 
 /**
- * Commandes de pose, de marche et de rotation. Une commande à la fois (le robot n'en exécute pas
- * deux) ; aucune n'est rejouée, une marche renvoyée ferait marcher le robot deux fois. L'ordre en
+ * Commandes de pose, de marche et de rotation. Chaque ordre fait un seul pas. Une commande à la
+ * fois (le robot n'en exécute pas deux, jamais plus d'un ordre en attente) ; aucune n'est rejouée, une marche renvoyée ferait marcher le robot deux fois. L'ordre en
  * cours alimente l'aperçu 3D ; le modèle revient en place si le robot refuse.
  */
 export function useDrive(api: RobotApi | null, telemetry: Telemetry | null) {
   const running = useRef(false);
   const [speed, setSpeed] = useState(40);
-  const [steps, setSteps] = useState('2');
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
@@ -61,17 +60,13 @@ export function useDrive(api: RobotApi | null, telemetry: Telemetry | null) {
 
   const move = async (m: Move) => {
     if (!api || running.current) return;
-    const count = Number(steps);
-    if (!(Number.isInteger(count) && count >= 1)) {
-      return report("Nombre de pas invalide. Saisir un entier d'au moins 1.");
-    }
     const before = placement;
-    setPlacement(advance(before, m, count));
+    setPlacement(advance(before, m));
     const turning = m === 'left' || m === 'right';
     const ok = await run(MOVE_LABEL[m], { kind: 'move', move: m }, (a) =>
       turning
-        ? a.turn(m === 'left' ? 'left' : 'right', count, speed)
-        : a.walk(m === 'forward' ? 'forward' : 'backward', count, speed),
+        ? a.turn(m === 'left' ? 'left' : 'right', speed)
+        : a.walk(m === 'forward' ? 'forward' : 'backward', speed),
     );
     if (ok) setExpected({ posture: 'standing', since: telemetry });
     else setPlacement(before);
@@ -88,8 +83,6 @@ export function useDrive(api: RobotApi | null, telemetry: Telemetry | null) {
   return {
     speed,
     setSpeed,
-    steps,
-    setSteps,
     pending,
     outcome,
     order,

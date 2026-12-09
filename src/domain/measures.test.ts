@@ -29,24 +29,26 @@ describe('levels', () => {
 
 describe('advance', () => {
   it('walks forward then back to the start', () => {
-    const p = advance(ORIGIN, 'forward', 2);
+    const p = advance(ORIGIN, 'forward');
     expect(p.xCm).toBeGreaterThan(0);
-    expect(advance(p, 'backward', 2).xCm).toBeCloseTo(0);
+    expect(advance(p, 'backward').xCm).toBeCloseTo(0);
   });
   it('turns left (positive) or right (negative) without moving', () => {
-    const left = advance(ORIGIN, 'left', 1);
+    const left = advance(ORIGIN, 'left');
     expect([left.xCm, left.yCm]).toEqual([0, 0]);
     expect(left.headingDeg).toBeGreaterThan(0);
-    expect(advance(ORIGIN, 'right', 1).headingDeg).toBeLessThan(0);
+    expect(advance(ORIGIN, 'right').headingDeg).toBeLessThan(0);
   });
   it('walks toward the new heading', () => {
-    const p = advance({ ...ORIGIN, headingDeg: 90 }, 'forward', 1);
+    const p = advance({ ...ORIGIN, headingDeg: 90 }, 'forward');
     expect(p.xCm).toBeCloseTo(0);
     expect(p.yCm).toBeGreaterThan(0);
   });
   it('keeps the model inside the view', () => {
-    const far = advance(ORIGIN, 'forward', 1000).xCm;
-    expect(advance(ORIGIN, 'forward', 2000).xCm).toBe(far);
+    let p = ORIGIN;
+    for (let i = 0; i < 100; i++) p = advance(p, 'forward');
+    const far = p.xCm;
+    expect(advance(p, 'forward').xCm).toBe(far);
   });
 });
 
@@ -70,7 +72,7 @@ describe('walking cycle', () => {
     let last: typeof forward | null = null;
     const walking: boolean[] = [];
     for (let i = 0; i < frames; i++) {
-      if (i < orders) target = advance(target, 'forward', 1);
+      if (i < orders) target = advance(target, 'forward');
       const w = toWorld(target.xCm, target.yCm, target.headingDeg);
       const gap = Math.hypot(w.x - x, w.z - z);
       if (gap > 0) {

@@ -16,14 +16,13 @@ export type Telemetry = {
 };
 
 export type MovementRequest =
-  | { type: 'walk'; direction: 'forward' | 'backward'; steps: number; speed: number }
-  | { type: 'turn'; direction: 'left' | 'right'; steps: number; speed: number };
+  | { type: 'walk'; direction: 'forward' | 'backward'; speed: number }
+  | { type: 'turn'; direction: 'left' | 'right'; speed: number };
 
 export type Movement = {
   id: string;
   type: 'walk' | 'turn';
   direction: 'forward' | 'backward' | 'left' | 'right';
-  steps: number;
   speed: number;
   requestedAt: string;
 };
@@ -64,7 +63,7 @@ export const ERROR_MESSAGES: Record<ApiErrorKind, string> = {
   auth: 'Jeton absent ou refusé. Se reconnecter avec un jeton valide.',
   estop: "Arrêt d'urgence enclenché. Le réarmer avant de commander le robot.",
   safety: `Vitesse hors plage. Choisir une valeur de ${SPEED.min} à ${SPEED.max}.`,
-  invalid: 'Valeurs invalides. Vérifier le nombre de pas et la vitesse.',
+  invalid: 'Valeurs invalides. Vérifier la vitesse.',
   server: 'Erreur du robot. Réessayer dans un instant.',
   network: 'Robot injoignable.',
   unexpected: 'Réponse inattendue du robot. Réessayer ou contacter le support.',
@@ -189,10 +188,9 @@ export function createRobotApi(baseUrl: string, token: string, fetcher: typeof f
     stand: (speed: number) => setPosture('standing', speed),
     sit: (speed: number) => setPosture('sitting', speed),
     move,
-    walk: (direction: 'forward' | 'backward', steps: number, speed: number) =>
-      move({ type: 'walk', direction, steps, speed }),
-    turn: (direction: 'left' | 'right', steps: number, speed: number) =>
-      move({ type: 'turn', direction, steps, speed }),
+    walk: (direction: 'forward' | 'backward', speed: number) =>
+      move({ type: 'walk', direction, speed }),
+    turn: (direction: 'left' | 'right', speed: number) => move({ type: 'turn', direction, speed }),
     setEmergencyStop,
     emergencyStop: () => setEmergencyStop(true),
     resetEmergencyStop: () => setEmergencyStop(false),
