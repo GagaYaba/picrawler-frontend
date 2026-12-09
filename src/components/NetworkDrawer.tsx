@@ -125,6 +125,7 @@ export function NetworkDrawer(p: Props) {
   const [wifi, setWifi] = useState(false);
   const [shell, setShell] = useState<(typeof SHELLS)[number]>('PowerShell');
   const [testing, setTesting] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   const maintenance = useRef<HTMLElement>(null);
   const c = p.connection;
   const cmd = sshCommands(c);
@@ -132,11 +133,17 @@ export function NetworkDrawer(p: Props) {
     p.onConnection({ ...c, [k]: e.target.value.trim() });
 
   useEffect(() => {
-    if (p.section === 'maintenance') maintenance.current?.scrollIntoView?.({ block: 'start' });
+    // Fait défiler le seul tiroir : scrollIntoView déplacerait aussi la page (bandeau et arrêt
+    // d'urgence hors de vue) alors que la page ne défile pas.
+    const box = panel.current;
+    const target = maintenance.current;
+    if (p.section === 'maintenance' && box && target) {
+      box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    }
   }, [p.section]);
 
   return (
-    <aside className="drawer" aria-labelledby="drawer-h">
+    <aside ref={panel} className="drawer" aria-labelledby="drawer-h">
       <div className="drawer-top">
         <h2 id="drawer-h" className="card-h">
           Assistant réseau &amp; SSH

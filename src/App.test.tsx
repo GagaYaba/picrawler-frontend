@@ -522,6 +522,18 @@ describe('network and SSH assistant', () => {
     }
   });
 
+  it('« Maintenance » scrolls the drawer only, never the page', async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    noApp();
+    await user.click(screen.getByRole('button', { name: 'Maintenance' }));
+    expect(screen.getByRole('complementary', { name: 'Assistant réseau & SSH' })).toBeVisible();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    // Le bandeau et l'arrêt d'urgence restent atteignables.
+    expect(header()).toContainElement(stopButton());
+  });
+
   it('closes with its button', async () => {
     const user = userEvent.setup();
     noApp();

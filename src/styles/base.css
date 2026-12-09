@@ -889,7 +889,9 @@ input:not([type='checkbox']):not([type='range']) {
 @media (min-width: 1000px) and (min-height: 680px) {
   html,
   body {
+    /* clip : aucun défilement, même provoqué par un script ou par le focus. */
     overflow: hidden;
+    overflow: clip;
   }
   #root {
     height: 100vh;
