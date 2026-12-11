@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { batteryLevel, formatMeasure, temperatureLevel } from './measures';
 import { advance, motionOf, ORIGIN } from './preview';
-import { GAIT_SPEED, approachStep, gaitOf, isSettled, toWorld } from '../scene/kinematics';
+import {
+  GAIT_SPEED,
+  approachStep,
+  crawlLeg,
+  gaitOf,
+  isSettled,
+  toWorld,
+} from '../scene/kinematics';
 
 describe('formatMeasure', () => {
   it('shows « — » for an absent measure', () => {
@@ -117,5 +124,33 @@ describe('walking cycle', () => {
 
   it('forgets the gait for a stand or sit order', () => {
     expect(gaitOf(motionOf({ kind: 'pose', pose: 'sit' }), false, forward).gait).toBeNull();
+  });
+});
+
+describe('crawl gait', () => {
+  const slots = [0, 1, 2, 3];
+  it('lifts at most one foot at a time', () => {
+    for (let c = 0; c < 1; c += 0.005) {
+      expect(slots.filter((k) => crawlLeg(c, k).lift > 0).length).toBeLessThanOrEqual(1);
+    }
+  });
+  it('gives every leg one swing per cycle, forward, then a slow push back', () => {
+    for (const k of slots) {
+      const lifted = [];
+      for (let c = 0; c < 1; c += 0.005) if (crawlLeg(c, k).lift > 0) lifted.push(c);
+      expect(lifted.length).toBeGreaterThan(0);
+      expect(crawlLeg(k / 4, k).yaw).toBeCloseTo(-1);
+      expect(crawlLeg((k + 0.6) / 4, k).yaw).toBeCloseTo(1);
+      expect(crawlLeg((k + 4 - 0.001) / 4, k).yaw).toBeLessThan(-0.99);
+    }
+  });
+  it('never jumps between two close instants', () => {
+    for (const k of slots) {
+      for (let c = 0; c < 1; c += 0.001) {
+        const a = crawlLeg(c, k);
+        const b = crawlLeg(c + 0.001, k);
+        expect(Math.abs(a.yaw - b.yaw)).toBeLessThan(0.1);
+      }
+    }
   });
 });

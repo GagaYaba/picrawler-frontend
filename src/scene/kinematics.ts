@@ -58,3 +58,26 @@ export function gaitOf<M extends { kind: string }>(
   if (motion || settled) return { gait: null, last: null };
   return { gait: last, last };
 }
+
+// Marche en reptation, d'après des images fixes de la vidéo du robot : une seule patte décolle à la
+// fois, son balancement est rapide, puis le modèle marque une pause avant la patte suivante.
+// [À MESURER] durée d'un cycle complet (quatre pattes), en secondes : valeur provisoire.
+export const CRAWL_CYCLE_S = 2.4;
+// [À VÉRIFIER] ordre des pattes (1 avant droite, 2 avant gauche, 3 arrière gauche, 4 arrière droite).
+export const CRAWL_ORDER = [4, 1, 3, 2];
+/** Part de son créneau pendant laquelle la patte est en l'air. */
+const SWING_SHARE = 0.6;
+
+/**
+ * Patte en reptation : `cycle` de 0 à 1, `slot` rang de la patte dans l'ordre. `yaw` va de -1
+ * (pied en arrière) à 1 (pied en avant), `lift` de 0 (au sol) à 1 (pied le plus haut). La patte
+ * balance vers l'avant pendant son créneau, puis recule lentement pendant les trois autres.
+ */
+export function crawlLeg(cycle: number, slot: number): { yaw: number; lift: number } {
+  const pos = ((((cycle - slot / 4) % 1) + 1) % 1) * 4;
+  if (pos < 1) {
+    const u = Math.min(1, pos / SWING_SHARE);
+    return { yaw: -1 + 2 * u * u * (3 - 2 * u), lift: Math.sin(Math.PI * u) };
+  }
+  return { yaw: 1 - (2 * (pos - 1)) / 3, lift: 0 };
+}

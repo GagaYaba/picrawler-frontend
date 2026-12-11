@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Snapshot } from './robotState';
 import {
+  CRAWL_CYCLE_S,
+  CRAWL_ORDER,
   GAIT_SPEED,
   GAIT_TURN_SPEED,
   approachStep,
+  crawlLeg,
   gaitOf,
   isSettled,
   legIk,
@@ -56,8 +59,6 @@ type Leg = {
   front: 1 | -1;
   /** Composante z du vecteur unitaire du centre vers la hanche, repère du robot (x avant, z vers la droite). */
   uz: number;
-  /** Les pattes d'une même diagonale lèvent le pied en même temps. */
-  phaseOffset: number;
   yawNow: number;
   aNow: number;
   bNow: number;
@@ -282,7 +283,6 @@ export async function createRobotScene(
       label,
       front,
       uz: rz / len,
-      phaseOffset: label === 2 || label === 4 ? 0 : Math.PI,
       yawNow: 0,
       aNow: 0,
       bNow: 0,
@@ -365,7 +365,8 @@ export async function createRobotScene(
   let target: Snapshot | null = null;
   let h = POSES.sitting.h;
   let r = POSES.sitting.r;
-  let phase = 0;
+  /** Avancement du cycle de marche, de 0 à 1 ; jamais remis à zéro. */
+  let cycle = 0;
   /** Dernier geste de marche ou de rotation, gardé le temps que le modèle rattrape sa cible. */
   let lastGait: Snapshot['motion'] = null;
   let lastShown: Snapshot['motion'] = null;
@@ -414,12 +415,13 @@ export async function createRobotScene(
     const next = gaitOf(m, settled, lastGait);
     lastGait = next.last;
     const g = reducedMotion ? null : next.gait;
-    // La phase n'est jamais remise à zéro : le cycle repart là où il s'était arrêté.
-    if (g) phase += dt * 8;
+    // Le cycle repart là où il s'était arrêté.
+    if (g) cycle = (cycle + dt / CRAWL_CYCLE_S) % 1;
     gaitAmount += ((g ? 1 : 0) - gaitAmount) * Math.min(1, dt * 8);
     legs.forEach((leg) => {
-      const s = Math.sin(phase + leg.phaseOffset) * gaitAmount;
-      const lift = Math.max(0, Math.cos(phase + leg.phaseOffset)) * 0.12 * gaitAmount;
+      const step = crawlLeg(cycle, CRAWL_ORDER.indexOf(leg.label));
+      const s = step.yaw * gaitAmount;
+      const lift = step.lift * 0.12 * gaitAmount;
       let yaw = 0;
       const shown = g ?? lastShown;
       if (shown) {
