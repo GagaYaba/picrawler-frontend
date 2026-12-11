@@ -4,6 +4,9 @@ import { advance, motionOf, ORIGIN } from './preview';
 import {
   GAIT_SPEED,
   approachStep,
+  CRAWL_CYCLE_S,
+  CRAWL_LEG_S,
+  CRAWL_SHIFT_S,
   crawlLeg,
   gaitOf,
   isSettled,
@@ -110,7 +113,7 @@ describe('walking cycle', () => {
   });
 
   it('does not stop between successive orders', () => {
-    const walking = run(3, 600);
+    const walking = run(3, 1500);
     const stop = walking.indexOf(false);
     expect(stop).toBeGreaterThan(120);
     expect(walking.slice(0, stop).every(Boolean)).toBe(true);
@@ -129,28 +132,57 @@ describe('walking cycle', () => {
 
 describe('crawl gait', () => {
   const slots = [0, 1, 2, 3];
+  const grid = (f: (t: number) => void) => {
+    for (let t = 0; t < CRAWL_CYCLE_S; t += 0.01) f(t);
+  };
   it('lifts at most one foot at a time', () => {
-    for (let c = 0; c < 1; c += 0.005) {
-      expect(slots.filter((k) => crawlLeg(c, k).lift > 0).length).toBeLessThanOrEqual(1);
+    grid((t) => {
+      expect(slots.filter((k) => crawlLeg(t, k).lift > 0).length).toBeLessThanOrEqual(1);
+    });
+  });
+  it('passes the legs in order: right pair, body, left pair, body', () => {
+    const firstLift = slots.map((k) => {
+      let first = -1;
+      grid((t) => {
+        if (first < 0 && crawlLeg(t, k).lift > 0) first = t;
+      });
+      return first;
+    });
+    expect(firstLift[0]).toBeLessThan(firstLift[1]);
+    expect(firstLift[1]).toBeLessThan(firstLift[2]);
+    expect(firstLift[2]).toBeLessThan(firstLift[3]);
+  });
+  it('raises, swings in the air, then lowers: three separate phases', () => {
+    for (const k of slots) {
+      let swingWhileLow = false;
+      let prev = crawlLeg(0, k);
+      grid((t) => {
+        const c = crawlLeg(t, k);
+        if (c.lift < 0.99 && c.lift > 0.01 && Math.abs(c.yaw - prev.yaw) > 0.02)
+          swingWhileLow = true;
+        prev = c;
+      });
+      expect(swingWhileLow).toBe(false);
     }
   });
-  it('gives every leg one swing per cycle, forward, then a slow push back', () => {
+  it('closes the cycle: each foot ends where it started, and never jumps', () => {
     for (const k of slots) {
-      const lifted = [];
-      for (let c = 0; c < 1; c += 0.005) if (crawlLeg(c, k).lift > 0) lifted.push(c);
-      expect(lifted.length).toBeGreaterThan(0);
-      expect(crawlLeg(k / 4, k).yaw).toBeCloseTo(-1);
-      expect(crawlLeg((k + 0.6) / 4, k).yaw).toBeCloseTo(1);
-      expect(crawlLeg((k + 4 - 0.001) / 4, k).yaw).toBeLessThan(-0.99);
+      expect(crawlLeg(0, k).yaw).toBeCloseTo(crawlLeg(CRAWL_CYCLE_S, k).yaw);
+      let prev = crawlLeg(0, k);
+      grid((t) => {
+        const c = crawlLeg(t, k);
+        expect(Math.abs(c.yaw - prev.yaw)).toBeLessThan(0.08);
+        expect(Math.abs(c.lift - prev.lift)).toBeLessThan(0.15);
+        prev = c;
+      });
     }
   });
-  it('never jumps between two close instants', () => {
-    for (const k of slots) {
-      for (let c = 0; c < 1; c += 0.001) {
-        const a = crawlLeg(c, k);
-        const b = crawlLeg(c + 0.001, k);
-        expect(Math.abs(a.yaw - b.yaw)).toBeLessThan(0.1);
-      }
-    }
+  it('moves the body between the pairs: every foot goes back together, feet down', () => {
+    const before = slots.map((k) => crawlLeg(2 * CRAWL_LEG_S, k).yaw);
+    const after = slots.map((k) => crawlLeg(2 * CRAWL_LEG_S + CRAWL_SHIFT_S, k).yaw);
+    slots.forEach((k, i) => {
+      expect(after[i]).toBeLessThan(before[i]);
+      expect(crawlLeg(2 * CRAWL_LEG_S + CRAWL_SHIFT_S / 2, k).lift).toBe(0);
+    });
   });
 });

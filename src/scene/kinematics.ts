@@ -25,9 +25,9 @@ export function footPosition(a: number, b: number, l1: number, l2: number): [num
 
 // Constantes d'animation : elles règlent le rendu, ce ne sont pas des mesures et rien ne les affiche.
 // [À MESURER] vitesse de déplacement du modèle vers sa position cible (unités de scène par seconde).
-export const GAIT_SPEED = 0.35;
+export const GAIT_SPEED = 0.08;
 // [À MESURER] vitesse de rotation du modèle vers son cap cible (radians par seconde).
-export const GAIT_TURN_SPEED = 0.8;
+export const GAIT_TURN_SPEED = 0.08;
 /** Écarts sous lesquels le modèle a rattrapé sa cible (unités de scène, radians). */
 export const SETTLED_DISTANCE = 0.005;
 export const SETTLED_ANGLE = 0.01;
@@ -59,27 +59,57 @@ export function gaitOf<M extends { kind: string }>(
   return { gait: last, last };
 }
 
-// Marche en reptation, d'après des images fixes de la vidéo du robot : une seule patte décolle à la
-// fois, son balancement est rapide, puis le modèle marque une pause avant la patte suivante.
-// [À MESURER] durée d'un cycle complet (quatre pattes), en secondes : valeur provisoire.
-export const CRAWL_CYCLE_S = 3;
+// Marche en reptation, lue image par image sur des vidéos du robot. Un pas se décompose ainsi :
+// les deux pattes de droite passent l'une après l'autre, le corps avance, les deux pattes de
+// gauche passent à leur tour, le corps avance de nouveau. Chaque patte monte, balance en l'air vers
+// l'avant, puis redescend : trois temps distincts, sans chevauchement.
+// [À MESURER] durée du passage d'une patte, et d'un mouvement du corps, en secondes : provisoires.
+export const CRAWL_LEG_S = 0.6;
+export const CRAWL_SHIFT_S = 0.5;
+/** Durée d'un cycle : quatre pattes et deux mouvements du corps. */
+export const CRAWL_CYCLE_S = 4 * CRAWL_LEG_S + 2 * CRAWL_SHIFT_S;
 // [À MESURER] hauteur du pied en l'air, en unités de scène : valeur provisoire, relevée à l'œil.
 export const CRAWL_LIFT = 0.28;
 // [À VÉRIFIER] ordre des pattes (1 avant droite, 2 avant gauche, 3 arrière gauche, 4 arrière droite).
 export const CRAWL_ORDER = [4, 1, 3, 2];
-/** Part de son créneau pendant laquelle la patte est en l'air. */
-const SWING_SHARE = 0.6;
+/** Parts d'un passage de patte : montée, balancement en l'air, descente. */
+const RISE = 0.3;
+const SWING = 0.4;
+
+const smooth = (u: number) => {
+  const x = Math.max(0, Math.min(1, u));
+  return x * x * (3 - 2 * x);
+};
 
 /**
- * Patte en reptation : `cycle` de 0 à 1, `slot` rang de la patte dans l'ordre. `yaw` va de -1
- * (pied en arrière) à 1 (pied en avant), `lift` de 0 (au sol) à 1 (pied le plus haut). La patte
- * balance vers l'avant pendant son créneau, puis recule lentement pendant les trois autres.
+ * Patte en reptation à l'instant `time` (secondes ; le cycle se répète). `slot` est le rang de la
+ * patte dans l'ordre. `yaw` est la position du pied en avant (unités de balancement : un passage de
+ * patte vaut 1) et `lift` va de 0 (au sol) à 1 (pied le plus haut). Les deux mouvements du corps
+ * ramènent chaque pied en arrière d'une demi-amplitude, donc le cycle se referme sans saut.
  */
-export function crawlLeg(cycle: number, slot: number): { yaw: number; lift: number } {
-  const pos = ((((cycle - slot / 4) % 1) + 1) % 1) * 4;
-  if (pos < 1) {
-    const u = Math.min(1, pos / SWING_SHARE);
-    return { yaw: -1 + 2 * u * u * (3 - 2 * u), lift: Math.sin(Math.PI * u) };
+export function crawlLeg(time: number, slot: number): { yaw: number; lift: number } {
+  const t = ((time % CRAWL_CYCLE_S) + CRAWL_CYCLE_S) % CRAWL_CYCLE_S;
+  const shift1 = 2 * CRAWL_LEG_S;
+  const shift2 = 4 * CRAWL_LEG_S + CRAWL_SHIFT_S;
+  const late = slot >= 2;
+  const start = late ? shift1 + CRAWL_SHIFT_S + (slot - 2) * CRAWL_LEG_S : slot * CRAWL_LEG_S;
+  // Position du pied avant et après son passage.
+  const from = late ? -1 : -0.5;
+  const to = late ? 0 : 0.5;
+  const back = (v: number, u: number, goal: number) => v + (goal - v) * smooth(u);
+
+  if (t >= shift2) return { yaw: back(0, (t - shift2) / CRAWL_SHIFT_S, -0.5), lift: 0 };
+  if (t >= start && t < start + CRAWL_LEG_S) {
+    const u = (t - start) / CRAWL_LEG_S;
+    if (u < RISE) return { yaw: from, lift: smooth(u / RISE) };
+    if (u < RISE + SWING) return { yaw: from + (to - from) * smooth((u - RISE) / SWING), lift: 1 };
+    return { yaw: to, lift: 1 - smooth((u - RISE - SWING) / (1 - RISE - SWING)) };
   }
-  return { yaw: 1 - (2 * (pos - 1)) / 3, lift: 0 };
+  if (t >= shift1 && t < shift1 + CRAWL_SHIFT_S) {
+    const u = (t - shift1) / CRAWL_SHIFT_S;
+    // Avant son passage une patte de gauche recule d'une demi-amplitude ; une patte de droite aussi.
+    return { yaw: late ? back(-0.5, u, -1) : back(0.5, u, 0), lift: 0 };
+  }
+  if (late) return { yaw: t < shift1 ? -0.5 : t < start ? -1 : 0, lift: 0 };
+  return { yaw: t < start ? -0.5 : t < shift1 ? 0.5 : 0, lift: 0 };
 }

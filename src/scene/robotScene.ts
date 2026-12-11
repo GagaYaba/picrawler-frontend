@@ -79,6 +79,8 @@ async function loadModel(url: string) {
   return loader.parseAsync(bytes.buffer, '');
 }
 
+/** Angle de la hanche pour un passage de patte (une unité de balancement), en radians. */
+const SWING_RAD = 0.56;
 const SCALE = 0.0085;
 /** Hauteur du corps et portée au sol pour les deux postures (unités de la scène). */
 const POSES = { sitting: { h: 0.16, r: 0.68 }, standing: { h: 0.42, r: 0.86 } };
@@ -366,7 +368,7 @@ export async function createRobotScene(
   let target: Snapshot | null = null;
   let h = POSES.sitting.h;
   let r = POSES.sitting.r;
-  /** Avancement du cycle de marche, de 0 à 1 ; jamais remis à zéro. */
+  /** Instant dans le cycle de marche, en secondes ; jamais remis à zéro. */
   let cycle = 0;
   /** Dernier geste de marche ou de rotation, gardé le temps que le modèle rattrape sa cible. */
   let lastGait: Snapshot['motion'] = null;
@@ -417,7 +419,7 @@ export async function createRobotScene(
     lastGait = next.last;
     const g = reducedMotion ? null : next.gait;
     // Le cycle repart là où il s'était arrêté.
-    if (g) cycle = (cycle + dt / CRAWL_CYCLE_S) % 1;
+    if (g) cycle = (cycle + dt) % CRAWL_CYCLE_S;
     gaitAmount += ((g ? 1 : 0) - gaitAmount) * Math.min(1, dt * 8);
     legs.forEach((leg) => {
       const step = crawlLeg(cycle, CRAWL_ORDER.indexOf(leg.label));
@@ -428,7 +430,9 @@ export async function createRobotScene(
       if (shown) {
         // Pied levé : il avance dans le sens de la marche ou de la rotation.
         yaw =
-          shown.kind === 'walk' ? s * 0.28 * shown.sign * Math.sign(leg.uz) : s * 0.28 * shown.sign;
+          shown.kind === 'walk'
+            ? s * SWING_RAD * shown.sign * Math.sign(leg.uz)
+            : s * SWING_RAD * shown.sign;
       }
       let rr = r - leg.cx;
       let hh = -(h + GROUND_OFFSET) + lift;
