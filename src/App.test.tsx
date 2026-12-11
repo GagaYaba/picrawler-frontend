@@ -620,6 +620,28 @@ describe('keyboard and 3D preview', () => {
     await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 40));
   });
 
+  it('gives the focus back to the pad after a mouse click, so no button stays highlighted', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    await user.click(screen.getByRole('button', { name: 'Reculer' }));
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('backward', 40));
+    expect(screen.getByRole('button', { name: 'Reculer' })).not.toHaveFocus();
+    expect(document.activeElement).toHaveClass('padgrid');
+    await user.keyboard('s');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledTimes(2));
+    expect(document.activeElement).toHaveClass('padgrid');
+  });
+
+  it('keeps the focus on a button activated from the keyboard', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    const forward = screen.getByRole('button', { name: 'Avancer' });
+    forward.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledTimes(1));
+    expect(forward).toHaveFocus();
+  });
+
   it('keeps the letters out of the speed slider and the page body', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);

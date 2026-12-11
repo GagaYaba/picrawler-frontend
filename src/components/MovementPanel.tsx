@@ -33,13 +33,23 @@ const RIGHT = 'M18 12L7 5v14z';
  * gérées par `useMovementKeys`.
  */
 export function MovementPanel(p: Props) {
+  /**
+   * Après un clic à la souris, le focus revient au pavé : le bouton ne reste pas noir (le noir
+   * marque le focus clavier). Z, Q, S et D continuent de répondre. Au clavier, le focus reste.
+   */
+  const releaseToPad = (e: React.MouseEvent<HTMLElement>) => {
+    if (e.detail > 0) e.currentTarget.closest<HTMLElement>('.padgrid')?.focus();
+  };
   const sector = (m: Move, label: string, d: string) => (
     <button
       type="button"
       className={`sector s-${m}${p.active === m ? ' on' : ''}`}
       aria-label={label}
       disabled={p.disabled}
-      onClick={() => p.onMove(m)}
+      onClick={(e) => {
+        p.onMove(m);
+        releaseToPad(e);
+      }}
     >
       <Arrow d={d} />
     </button>
@@ -74,7 +84,10 @@ export function MovementPanel(p: Props) {
             type="button"
             className="stopkey"
             aria-label="Stop : enclenche l'arrêt d'urgence"
-            onClick={p.onStop}
+            onClick={(e) => {
+              p.onStop();
+              releaseToPad(e);
+            }}
           >
             Stop
           </button>
