@@ -62,7 +62,9 @@ export function gaitOf<M extends { kind: string }>(
 // Marche en reptation, d'après des images fixes de la vidéo du robot : une seule patte décolle à la
 // fois, son balancement est rapide, puis le modèle marque une pause avant la patte suivante.
 // [À MESURER] durée d'un cycle complet (quatre pattes), en secondes : valeur provisoire.
-export const CRAWL_CYCLE_S = 2.4;
+export const CRAWL_CYCLE_S = 3;
+// [À MESURER] hauteur du pied en l'air, en unités de scène : valeur provisoire, relevée à l'œil.
+export const CRAWL_LIFT = 0.28;
 // [À VÉRIFIER] ordre des pattes (1 avant droite, 2 avant gauche, 3 arrière gauche, 4 arrière droite).
 export const CRAWL_ORDER = [4, 1, 3, 2];
 /** Part de son créneau pendant laquelle la patte est en l'air. */

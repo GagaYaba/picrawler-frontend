@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Snapshot } from './robotState';
 import {
   CRAWL_CYCLE_S,
+  CRAWL_LIFT,
   CRAWL_ORDER,
   GAIT_SPEED,
   GAIT_TURN_SPEED,
@@ -421,7 +422,7 @@ export async function createRobotScene(
     legs.forEach((leg) => {
       const step = crawlLeg(cycle, CRAWL_ORDER.indexOf(leg.label));
       const s = step.yaw * gaitAmount;
-      const lift = step.lift * 0.12 * gaitAmount;
+      const lift = step.lift * CRAWL_LIFT * gaitAmount;
       let yaw = 0;
       const shown = g ?? lastShown;
       if (shown) {
