@@ -591,15 +591,35 @@ describe('keyboard and 3D preview', () => {
     void user;
   });
 
-  it('has no letter shortcut: Z Q S D do nothing, anywhere', async () => {
+  it('answers Z, Q, S and D only while a button of the pad has the focus', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);
-    await user.keyboard('zqsd');
-    screen.getByRole('button', { name: 'Avancer' }).focus();
+    // Hors du pavé : aucune lettre n'est un raccourci.
     await user.keyboard('zqsd');
     expect(api.walk).not.toHaveBeenCalled();
     expect(api.turn).not.toHaveBeenCalled();
-    expect(screen.queryByRole('checkbox', { name: /Z Q S D/ })).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Avancer' }).focus();
+    await user.keyboard('z');
+    await waitFor(() => expect(api.walk).toHaveBeenLastCalledWith('forward', 40));
+    await user.keyboard('s');
+    await waitFor(() => expect(api.walk).toHaveBeenLastCalledWith('backward', 40));
+    await user.keyboard('q');
+    await waitFor(() => expect(api.turn).toHaveBeenLastCalledWith('left', 40));
+    await user.keyboard('d');
+    await waitFor(() => expect(api.turn).toHaveBeenLastCalledWith('right', 40));
+    expect(api.walk).toHaveBeenCalledTimes(2);
+    expect(api.turn).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the letters out of the speed slider and the page body', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    screen.getByRole('slider').focus();
+    await user.keyboard('zqsd');
+    await user.click(document.body);
+    await user.keyboard('zqsd');
+    expect(api.walk).not.toHaveBeenCalled();
+    expect(api.turn).not.toHaveBeenCalled();
   });
 
   it('does not move the robot while the stop is engaged or the link is closed', async () => {

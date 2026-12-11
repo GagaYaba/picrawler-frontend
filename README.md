@@ -48,7 +48,7 @@ L'adresse du flux, pour l'application, est alors `http://127.0.0.1:9001/mjpg` (j
 ## Pilotage au clavier et aperçu 3D
 
 - Flèches : avancer, reculer, tourner à gauche ou à droite, partout dans la page sauf dans un champ, un curseur ou la vue 3D (où elles tournent la caméra). Une pression envoie un seul ordre ; la répétition automatique du clavier est ignorée, et un nouvel ordre n'est envoyé que lorsque le précédent est terminé.
-- Pas de lettre : une touche de caractère seule se déclenche par erreur en tapant et gêne la commande vocale.
+- Z, Q, S, D : avancer, tourner à gauche, reculer, tourner à droite, seulement quand un bouton du pavé a le focus. Une touche de caractère seule ne doit rien déclencher ailleurs : elle se déclencherait par erreur en tapant et gênerait la commande vocale.
 - Échap : arrêt d'urgence, jamais lu comme une commande de déplacement.
 - Pendant l'envoi d'un ordre, le modèle 3D le rejoue (marche, rotation, debout, assis). C'est un aperçu : le contrat v1 ne renvoie aucune position, le modèle avance donc d'après les ordres que le robot a acceptés, de façon indicative, et revient en place si l'ordre est refusé. La vue le dit (« aperçu », « position indicative »). La posture réelle vient de la télémétrie.
 
@@ -66,7 +66,7 @@ La CI exécute ces commandes, puis `npm audit --omit=dev --audit-level=high`.
 
 ## Accessibilité
 
-- Aucun raccourci clavier à caractère seul. Échap enclenche l'arrêt d'urgence et ne le réarme jamais.
+- Aucun raccourci clavier à caractère seul actif sur toute la page : Z, Q, S, D n'agissent que lorsqu'un bouton du pavé a le focus. Échap enclenche l'arrêt d'urgence et ne le réarme jamais.
 - Liens d'évitement vers le contenu et vers l'arrêt d'urgence.
 - ESLint avec `jsx-a11y` pour détecter les défauts de base.
 
