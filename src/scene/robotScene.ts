@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Snapshot } from './robotState';
 import {
+  CRAWL_LIFT,
+  GAIT_STEP_S,
   GAIT_SPEED,
   GAIT_TURN_SPEED,
   approachStep,
@@ -9,6 +11,7 @@ import {
   isSettled,
   legIk,
   toWorld,
+  trotLeg,
 } from './kinematics';
 import { PORTS, statusLabel, type ServoAngle } from './status';
 
@@ -56,8 +59,6 @@ type Leg = {
   front: 1 | -1;
   /** Composante z du vecteur unitaire du centre vers la hanche, repère du robot (x avant, z vers la droite). */
   uz: number;
-  /** Les pattes d'une même diagonale lèvent le pied en même temps. */
-  phaseOffset: number;
   yawNow: number;
   aNow: number;
   bNow: number;
@@ -77,6 +78,8 @@ async function loadModel(url: string) {
   return loader.parseAsync(bytes.buffer, '');
 }
 
+/** Angle de la hanche pour un passage de patte (une unité de balancement), en radians. */
+const SWING_RAD = 0.56;
 const SCALE = 0.0085;
 /** Hauteur du corps et portée au sol pour les deux postures (unités de la scène). */
 const POSES = { sitting: { h: 0.16, r: 0.68 }, standing: { h: 0.42, r: 0.86 } };
@@ -282,7 +285,6 @@ export async function createRobotScene(
       label,
       front,
       uz: rz / len,
-      phaseOffset: label === 2 || label === 4 ? 0 : Math.PI,
       yawNow: 0,
       aNow: 0,
       bNow: 0,
@@ -365,7 +367,8 @@ export async function createRobotScene(
   let target: Snapshot | null = null;
   let h = POSES.sitting.h;
   let r = POSES.sitting.r;
-  let phase = 0;
+  /** Instant dans la marche, en secondes : deux pas, un par paire de pattes. */
+  let cycle = 0;
   /** Dernier geste de marche ou de rotation, gardé le temps que le modèle rattrape sa cible. */
   let lastGait: Snapshot['motion'] = null;
   let lastShown: Snapshot['motion'] = null;
@@ -414,18 +417,24 @@ export async function createRobotScene(
     const next = gaitOf(m, settled, lastGait);
     lastGait = next.last;
     const g = reducedMotion ? null : next.gait;
-    // La phase n'est jamais remise à zéro : le cycle repart là où il s'était arrêté.
-    if (g) phase += dt * 8;
+    // Le cycle repart là où il s'était arrêté.
+    if (g) cycle = (cycle + dt) % (2 * GAIT_STEP_S);
+    // À l'arrêt, le cycle s'aligne sur le pas le plus proche : le pas suivant est celui de l'autre paire.
+    else if (gaitAmount < 0.02)
+      cycle = (Math.round(cycle / GAIT_STEP_S) * GAIT_STEP_S) % (2 * GAIT_STEP_S);
     gaitAmount += ((g ? 1 : 0) - gaitAmount) * Math.min(1, dt * 8);
     legs.forEach((leg) => {
-      const s = Math.sin(phase + leg.phaseOffset) * gaitAmount;
-      const lift = Math.max(0, Math.cos(phase + leg.phaseOffset)) * 0.12 * gaitAmount;
+      const step = trotLeg(cycle, leg.label);
+      const s = step.yaw * gaitAmount;
+      const lift = step.lift * CRAWL_LIFT * gaitAmount;
       let yaw = 0;
       const shown = g ?? lastShown;
       if (shown) {
         // Pied levé : il avance dans le sens de la marche ou de la rotation.
         yaw =
-          shown.kind === 'walk' ? s * 0.28 * shown.sign * Math.sign(leg.uz) : s * 0.28 * shown.sign;
+          shown.kind === 'walk'
+            ? s * SWING_RAD * shown.sign * Math.sign(leg.uz)
+            : s * SWING_RAD * shown.sign;
       }
       let rr = r - leg.cx;
       let hh = -(h + GROUND_OFFSET) + lift;

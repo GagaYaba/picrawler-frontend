@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { batteryLevel, formatMeasure, temperatureLevel } from './measures';
 import { advance, motionOf, ORIGIN } from './preview';
-import { GAIT_SPEED, approachStep, gaitOf, isSettled, toWorld } from '../scene/kinematics';
+import {
+  GAIT_SPEED,
+  approachStep,
+  GAIT_STEP_S,
+  trotLeg,
+  gaitOf,
+  isSettled,
+  toWorld,
+} from '../scene/kinematics';
 
 describe('formatMeasure', () => {
   it('shows « — » for an absent measure', () => {
@@ -103,7 +111,7 @@ describe('walking cycle', () => {
   });
 
   it('does not stop between successive orders', () => {
-    const walking = run(3, 600);
+    const walking = run(3, 1500);
     const stop = walking.indexOf(false);
     expect(stop).toBeGreaterThan(120);
     expect(walking.slice(0, stop).every(Boolean)).toBe(true);
@@ -117,5 +125,58 @@ describe('walking cycle', () => {
 
   it('forgets the gait for a stand or sit order', () => {
     expect(gaitOf(motionOf({ kind: 'pose', pose: 'sit' }), false, forward).gait).toBeNull();
+  });
+});
+
+describe('gait by diagonal pairs', () => {
+  const pairA = [4, 2];
+  const pairB = [1, 3];
+  const sweep = (f: (t: number) => void) => {
+    for (let t = 0; t < 4 * GAIT_STEP_S; t += 0.01) f(t);
+  };
+  it('moves the circled pair first, then the other pair, one leg at a time', () => {
+    const lifted = (t: number, labels: number[]) => labels.filter((l) => trotLeg(t, l).lift > 0);
+    sweep((t) => {
+      const step = Math.floor(t / GAIT_STEP_S) % 2;
+      const [mine, other] = step === 0 ? [pairA, pairB] : [pairB, pairA];
+      expect(lifted(t, other)).toEqual([]);
+      expect(lifted(t, mine).length).toBeLessThanOrEqual(1);
+    });
+    expect(trotLeg(0.25 * GAIT_STEP_S, 4).lift).toBeGreaterThan(0);
+    expect(trotLeg(0.25 * GAIT_STEP_S, 2).lift).toBe(0);
+    expect(trotLeg(0.75 * GAIT_STEP_S, 2).lift).toBeGreaterThan(0);
+    expect(trotLeg(0.75 * GAIT_STEP_S, 4).lift).toBe(0);
+    expect(trotLeg(1.25 * GAIT_STEP_S, 3).lift).toBeGreaterThan(0);
+    expect(trotLeg(1.75 * GAIT_STEP_S, 1).lift).toBeGreaterThan(0);
+  });
+  it('raises, swings in the air, then lowers: three separate phases', () => {
+    for (const label of [1, 2, 3, 4]) {
+      let prev = trotLeg(0, label);
+      sweep((t) => {
+        const c = trotLeg(t, label);
+        if (c.lift > 0.01 && c.lift < 0.99 && c.lift > 0) {
+          const swingWhileLow = Math.abs(c.yaw - prev.yaw) > 0.02 && prev.lift > 0;
+          expect(swingWhileLow).toBe(false);
+        }
+        prev = c;
+      });
+    }
+  });
+  it('pushes the other pair back on the ground while a pair swings: the body advances', () => {
+    expect(trotLeg(0, 1).yaw).toBeCloseTo(0.5);
+    expect(trotLeg(GAIT_STEP_S - 0.001, 1).yaw).toBeCloseTo(-0.5, 1);
+    expect(trotLeg(0, 4).yaw).toBeCloseTo(-0.5);
+    expect(trotLeg(GAIT_STEP_S - 0.001, 4).yaw).toBeCloseTo(0.5, 1);
+  });
+  it('never jumps, including between two steps', () => {
+    for (const label of [1, 2, 3, 4]) {
+      let prev = trotLeg(0, label);
+      sweep((t) => {
+        const c = trotLeg(t, label);
+        expect(Math.abs(c.yaw - prev.yaw)).toBeLessThan(0.08);
+        expect(Math.abs(c.lift - prev.lift)).toBeLessThan(0.15);
+        prev = c;
+      });
+    }
   });
 });
