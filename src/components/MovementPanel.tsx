@@ -51,7 +51,13 @@ export function MovementPanel(p: Props) {
           {p.gate}
         </p>
       )}
-      <div className="padgrid">
+      <div
+        className="padgrid"
+        tabIndex={-1}
+        // Un clic donne le focus au pavé, même là où le navigateur ne le donne pas aux boutons :
+        // Z, Q, S et D répondent alors.
+        onPointerDown={(e) => e.currentTarget.focus()}
+      >
         <span className="pl pl-up" aria-hidden="true">
           Avancer
         </span>

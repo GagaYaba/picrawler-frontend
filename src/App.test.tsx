@@ -611,6 +611,15 @@ describe('keyboard and 3D preview', () => {
     expect(api.turn).toHaveBeenCalledTimes(2);
   });
 
+  it('gives the focus to the pad on a click, so the letters work where buttons keep no focus', async () => {
+    const api = fakeApi();
+    const { user } = await openSession(api);
+    // Clic sur un libellé du pavé (ni bouton ni champ) : le navigateur ne déplace aucun focus.
+    await user.click(screen.getAllByText('Gauche', { selector: 'span.pl' })[0]);
+    await user.keyboard('z');
+    await waitFor(() => expect(api.walk).toHaveBeenCalledWith('forward', 40));
+  });
+
   it('keeps the letters out of the speed slider and the page body', async () => {
     const api = fakeApi();
     const { user } = await openSession(api);
