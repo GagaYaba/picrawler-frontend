@@ -2,17 +2,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Snapshot } from './robotState';
 import {
-  CRAWL_CYCLE_S,
   CRAWL_LIFT,
-  CRAWL_ORDER,
+  GAIT_STEP_S,
   GAIT_SPEED,
   GAIT_TURN_SPEED,
   approachStep,
-  crawlLeg,
   gaitOf,
   isSettled,
   legIk,
   toWorld,
+  trotLeg,
 } from './kinematics';
 import { PORTS, statusLabel, type ServoAngle } from './status';
 
@@ -368,7 +367,7 @@ export async function createRobotScene(
   let target: Snapshot | null = null;
   let h = POSES.sitting.h;
   let r = POSES.sitting.r;
-  /** Instant dans le cycle de marche, en secondes ; jamais remis à zéro. */
+  /** Instant dans la marche, en secondes : deux pas, un par paire de pattes. */
   let cycle = 0;
   /** Dernier geste de marche ou de rotation, gardé le temps que le modèle rattrape sa cible. */
   let lastGait: Snapshot['motion'] = null;
@@ -419,10 +418,13 @@ export async function createRobotScene(
     lastGait = next.last;
     const g = reducedMotion ? null : next.gait;
     // Le cycle repart là où il s'était arrêté.
-    if (g) cycle = (cycle + dt) % CRAWL_CYCLE_S;
+    if (g) cycle = (cycle + dt) % (2 * GAIT_STEP_S);
+    // À l'arrêt, le cycle s'aligne sur le pas le plus proche : le pas suivant est celui de l'autre paire.
+    else if (gaitAmount < 0.02)
+      cycle = (Math.round(cycle / GAIT_STEP_S) * GAIT_STEP_S) % (2 * GAIT_STEP_S);
     gaitAmount += ((g ? 1 : 0) - gaitAmount) * Math.min(1, dt * 8);
     legs.forEach((leg) => {
-      const step = crawlLeg(cycle, CRAWL_ORDER.indexOf(leg.label));
+      const step = trotLeg(cycle, leg.label);
       const s = step.yaw * gaitAmount;
       const lift = step.lift * CRAWL_LIFT * gaitAmount;
       let yaw = 0;

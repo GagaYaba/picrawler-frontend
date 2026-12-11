@@ -4,10 +4,8 @@ import { advance, motionOf, ORIGIN } from './preview';
 import {
   GAIT_SPEED,
   approachStep,
-  CRAWL_CYCLE_S,
-  CRAWL_LEG_S,
-  CRAWL_SHIFT_S,
-  crawlLeg,
+  GAIT_STEP_S,
+  trotLeg,
   gaitOf,
   isSettled,
   toWorld,
@@ -130,59 +128,53 @@ describe('walking cycle', () => {
   });
 });
 
-describe('crawl gait', () => {
-  const slots = [0, 1, 2, 3];
-  const grid = (f: (t: number) => void) => {
-    for (let t = 0; t < CRAWL_CYCLE_S; t += 0.01) f(t);
+describe('gait by diagonal pairs', () => {
+  const pairA = [4, 2];
+  const pairB = [1, 3];
+  const sweep = (f: (t: number) => void) => {
+    for (let t = 0; t < 4 * GAIT_STEP_S; t += 0.01) f(t);
   };
-  it('lifts at most one foot at a time', () => {
-    grid((t) => {
-      expect(slots.filter((k) => crawlLeg(t, k).lift > 0).length).toBeLessThanOrEqual(1);
+  it('moves the circled pair first, both legs together, then the other pair', () => {
+    const lifted = (t: number, labels: number[]) => labels.map((l) => trotLeg(t, l).lift > 0);
+    sweep((t) => {
+      const step = Math.floor(t / GAIT_STEP_S) % 2;
+      const [mine, other] = step === 0 ? [pairA, pairB] : [pairB, pairA];
+      expect(lifted(t, other).every((x) => !x)).toBe(true);
+      const l = lifted(t, mine);
+      expect(l[0]).toBe(l[1]);
     });
-  });
-  it('passes the legs in order: right pair, body, left pair, body', () => {
-    const firstLift = slots.map((k) => {
-      let first = -1;
-      grid((t) => {
-        if (first < 0 && crawlLeg(t, k).lift > 0) first = t;
-      });
-      return first;
-    });
-    expect(firstLift[0]).toBeLessThan(firstLift[1]);
-    expect(firstLift[1]).toBeLessThan(firstLift[2]);
-    expect(firstLift[2]).toBeLessThan(firstLift[3]);
+    expect(trotLeg(0.5 * GAIT_STEP_S, 4).lift).toBe(1);
+    expect(trotLeg(0.5 * GAIT_STEP_S, 1).lift).toBe(0);
+    expect(trotLeg(1.5 * GAIT_STEP_S, 1).lift).toBe(1);
   });
   it('raises, swings in the air, then lowers: three separate phases', () => {
-    for (const k of slots) {
-      let swingWhileLow = false;
-      let prev = crawlLeg(0, k);
-      grid((t) => {
-        const c = crawlLeg(t, k);
-        if (c.lift < 0.99 && c.lift > 0.01 && Math.abs(c.yaw - prev.yaw) > 0.02)
-          swingWhileLow = true;
+    for (const label of [1, 2, 3, 4]) {
+      let prev = trotLeg(0, label);
+      sweep((t) => {
+        const c = trotLeg(t, label);
+        if (c.lift > 0.01 && c.lift < 0.99 && c.lift > 0) {
+          const swingWhileLow = Math.abs(c.yaw - prev.yaw) > 0.02 && prev.lift > 0;
+          expect(swingWhileLow).toBe(false);
+        }
         prev = c;
       });
-      expect(swingWhileLow).toBe(false);
     }
   });
-  it('closes the cycle: each foot ends where it started, and never jumps', () => {
-    for (const k of slots) {
-      expect(crawlLeg(0, k).yaw).toBeCloseTo(crawlLeg(CRAWL_CYCLE_S, k).yaw);
-      let prev = crawlLeg(0, k);
-      grid((t) => {
-        const c = crawlLeg(t, k);
+  it('pushes the other pair back on the ground while a pair swings: the body advances', () => {
+    expect(trotLeg(0, 1).yaw).toBeCloseTo(0.5);
+    expect(trotLeg(GAIT_STEP_S - 0.001, 1).yaw).toBeCloseTo(-0.5, 1);
+    expect(trotLeg(0, 4).yaw).toBeCloseTo(-0.5);
+    expect(trotLeg(GAIT_STEP_S - 0.001, 4).yaw).toBeCloseTo(0.5, 1);
+  });
+  it('never jumps, including between two steps', () => {
+    for (const label of [1, 2, 3, 4]) {
+      let prev = trotLeg(0, label);
+      sweep((t) => {
+        const c = trotLeg(t, label);
         expect(Math.abs(c.yaw - prev.yaw)).toBeLessThan(0.08);
         expect(Math.abs(c.lift - prev.lift)).toBeLessThan(0.15);
         prev = c;
       });
     }
-  });
-  it('moves the body between the pairs: every foot goes back together, feet down', () => {
-    const before = slots.map((k) => crawlLeg(2 * CRAWL_LEG_S, k).yaw);
-    const after = slots.map((k) => crawlLeg(2 * CRAWL_LEG_S + CRAWL_SHIFT_S, k).yaw);
-    slots.forEach((k, i) => {
-      expect(after[i]).toBeLessThan(before[i]);
-      expect(crawlLeg(2 * CRAWL_LEG_S + CRAWL_SHIFT_S / 2, k).lift).toBe(0);
-    });
   });
 });
