@@ -62,9 +62,11 @@ export function gaitOf<M extends { kind: string }>(
 // Marche par paires de pattes en diagonale, d'après des vidéos du robot : un appui fait passer une
 // paire (pattes 4 et 2, entourées sur le plan de câblage : servos P6 à P8 et P3 à P5), l'appui
 // suivant l'autre paire (pattes 1 et 3, servos P0 à P2 et P9 à P11), et c'est ainsi que le robot
-// avance, ou tourne. Pendant qu'une paire passe, l'autre reste au sol et recule : le corps avance.
-// Chaque patte qui passe monte, balance en l'air vers l'avant, puis redescend : trois temps distincts.
-// [À MESURER] durée d'un appui, soit le passage d'une paire, en secondes : valeur provisoire.
+// avance, ou tourne. Dans une paire, les deux pattes passent l'une après l'autre, jamais ensemble.
+// Pendant ce temps l'autre paire reste au sol et recule : le corps avance. Chaque patte qui passe
+// monte, balance en l'air vers l'avant, puis redescend : trois temps distincts.
+// [À MESURER] durée d'un appui, soit le passage des deux pattes d'une paire, en secondes : provisoire.
+// [À VÉRIFIER] ordre dans la paire : la patte arrière (4 ou 3) passe avant la patte avant (2 ou 1).
 export const GAIT_STEP_S = 1.3;
 // [À MESURER] hauteur du pied en l'air, en unités de scène : valeur provisoire, relevée à l'œil.
 export const CRAWL_LIFT = 0.28;
@@ -88,7 +90,11 @@ export function trotLeg(time: number, label: number): { yaw: number; lift: numbe
   const u = time / GAIT_STEP_S - n;
   const pair = label % 2 === 0 ? 0 : 1;
   if (((n % 2) + 2) % 2 !== pair) return { yaw: 0.5 - smooth(u), lift: 0 };
-  if (u < RISE) return { yaw: -0.5, lift: smooth(u / RISE) };
-  if (u < RISE + SWING) return { yaw: -0.5 + smooth((u - RISE) / SWING), lift: 1 };
-  return { yaw: 0.5, lift: 1 - smooth((u - RISE - SWING) / (1 - RISE - SWING)) };
+  // La patte arrière de la paire passe dans la première moitié du pas, la patte avant dans la seconde.
+  const v = u * 2 - (label >= 3 ? 0 : 1);
+  if (v < 0) return { yaw: -0.5, lift: 0 };
+  if (v >= 1) return { yaw: 0.5, lift: 0 };
+  if (v < RISE) return { yaw: -0.5, lift: smooth(v / RISE) };
+  if (v < RISE + SWING) return { yaw: -0.5 + smooth((v - RISE) / SWING), lift: 1 };
+  return { yaw: 0.5, lift: 1 - smooth((v - RISE - SWING) / (1 - RISE - SWING)) };
 }

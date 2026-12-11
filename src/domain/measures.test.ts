@@ -134,18 +134,20 @@ describe('gait by diagonal pairs', () => {
   const sweep = (f: (t: number) => void) => {
     for (let t = 0; t < 4 * GAIT_STEP_S; t += 0.01) f(t);
   };
-  it('moves the circled pair first, both legs together, then the other pair', () => {
-    const lifted = (t: number, labels: number[]) => labels.map((l) => trotLeg(t, l).lift > 0);
+  it('moves the circled pair first, then the other pair, one leg at a time', () => {
+    const lifted = (t: number, labels: number[]) => labels.filter((l) => trotLeg(t, l).lift > 0);
     sweep((t) => {
       const step = Math.floor(t / GAIT_STEP_S) % 2;
       const [mine, other] = step === 0 ? [pairA, pairB] : [pairB, pairA];
-      expect(lifted(t, other).every((x) => !x)).toBe(true);
-      const l = lifted(t, mine);
-      expect(l[0]).toBe(l[1]);
+      expect(lifted(t, other)).toEqual([]);
+      expect(lifted(t, mine).length).toBeLessThanOrEqual(1);
     });
-    expect(trotLeg(0.5 * GAIT_STEP_S, 4).lift).toBe(1);
-    expect(trotLeg(0.5 * GAIT_STEP_S, 1).lift).toBe(0);
-    expect(trotLeg(1.5 * GAIT_STEP_S, 1).lift).toBe(1);
+    expect(trotLeg(0.25 * GAIT_STEP_S, 4).lift).toBeGreaterThan(0);
+    expect(trotLeg(0.25 * GAIT_STEP_S, 2).lift).toBe(0);
+    expect(trotLeg(0.75 * GAIT_STEP_S, 2).lift).toBeGreaterThan(0);
+    expect(trotLeg(0.75 * GAIT_STEP_S, 4).lift).toBe(0);
+    expect(trotLeg(1.25 * GAIT_STEP_S, 3).lift).toBeGreaterThan(0);
+    expect(trotLeg(1.75 * GAIT_STEP_S, 1).lift).toBeGreaterThan(0);
   });
   it('raises, swings in the air, then lowers: three separate phases', () => {
     for (const label of [1, 2, 3, 4]) {
